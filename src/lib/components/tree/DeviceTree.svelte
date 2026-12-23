@@ -1,0 +1,281 @@
+<script lang="ts">
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import ChevronRight from "@lucide/svelte/icons/chevron-right";
+  import Ellipsis from "@lucide/svelte/icons/ellipsis";
+  import Folder from "@lucide/svelte/icons/folder";
+  import Star from "@lucide/svelte/icons/star";
+  import { tick } from "svelte";
+
+  import { api } from "../../api/client";
+  import {
+    createGroup,
+    deviceMenu,
+    groupMenu,
+    removeDevice,
+    removeGroup,
+    renameGroup,
+  } from "../../actions";
+  import { buildRows, subtreeIds, type TreeRow } from "../../domain/tree";
+  import { openMenu } from "../../stores/dialogs";
+  import { inventory, mutate } from "../../stores/inventory";
+  import {
+    collapsed,
+    editDevice,
+    groupBy,
+    newDevice,
+    query,
+    selection,
+    toggleCollapsed,
+    view,
+  } from "../../stores/ui";
+
+  const DRAG_TYPE = "application/x-ynetconsole";
+
+  const rows = $derived(
+    buildRows($inventory.groups, $inventory.devices, {
+      groupBy: $groupBy,
+      query: $query,
+      collapsed: $collapsed,
+      onlyFavorites: $view === "favorites",
+    }),
+  );
+  const folders = $derived($groupBy === "folder");
+
+  let tree: HTMLElement | undefined = $state();
+  let focusKey = $state<string | null>(null);
+  /** Linha sob o arraste: chave do grupo ou "root". */
+  let dropKey = $state<string | null>(null);
+  let dragging: { kind: "group" | "device"; id: string } | null = null;
+
+  // Uma única linha entra na ordem do Tab.
+  const tabKey = $derived(rows.some((r) => r.key === focusKey) ? focusKey : (rows[0]?.key ?? null));
+
+  function isSelected(row: TreeRow) {
+    return row.kind === "device"
+      ? $selection.kind === "device" && $selection.id === row.device.id
+      : $selection.kind === "group" && $selection.id === row.groupId;
+  }
+
+  function select(row: TreeRow) {
+    focusKey = row.key;
+    if (row.kind === "device") selection.set({ kind: "device", id: row.device.id });
+    else if (row.groupId) selection.set({ kind: "group", id: row.groupId });
+    else toggleCollapsed(row.key);
+  }
+
+  const groupOf = (row: TreeRow) =>
+    row.kind === "group" ? $inventory.groups.find((g) => g.id === row.groupId) : undefined;
+
+  function menu(event: MouseEvent, row: TreeRow) {
+    select(row);
+    if (row.kind === "device") return openMenu(event, deviceMenu(row.device));
+    const group = groupOf(row);
+    if (group) openMenu(event, groupMenu(group));
+  }
+
+  function backgroundMenu(event: MouseEvent) {
+    openMenu(event, [
+      { label: "Novo dispositivo", run: () => newDevice() },
+      { label: "Novo grupo", run: () => void createGroup(null) },
+    ]);
+  }
+
+  async function focusRow(index: number) {
+    const row = rows[Math.max(0, Math.min(rows.length - 1, index))];
+    if (!row) return;
+    focusKey = row.key;
+    await tick();
+    tree?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
+  }
+
+  function onKey(event: KeyboardEvent, row: TreeRow, index: number) {
+    const handled = () => event.preventDefault();
+    switch (event.key) {
+      case "ArrowDown":
+        handled();
+        return void focusRow(index + 1);
+      case "ArrowUp":
+        handled();
+        return void focusRow(index - 1);
+      case "Home":
+        handled();
+        return void focusRow(0);
+      case "End":
+        handled();
+        return void focusRow(rows.length - 1);
+      case "ArrowRight":
+        handled();
+        if (row.kind === "group" && !row.expanded) return toggleCollapsed(row.key);
+        return void focusRow(index + 1);
+      case "ArrowLeft": {
+        handled();
+        if (row.kind === "group" && row.expanded) return toggleCollapsed(row.key);
+        const parent = rows.slice(0, index).findLastIndex((r) => r.depth < row.depth);
+        if (parent >= 0) void focusRow(parent);
+        return;
+      }
+      case "Enter":
+      case " ":
+        handled();
+        select(row);
+        if (row.kind === "group" && row.groupId) toggleCollapsed(row.key);
+        return;
+      case "F2": {
+        handled();
+        if (row.kind === "device") return editDevice(row.device);
+        const group = groupOf(row);
+        if (group) void renameGroup(group);
+        return;
+      }
+      case "Delete": {
+        handled();
+        if (row.kind === "device") return void removeDevice(row.device);
+        const group = groupOf(row);
+        if (group) void removeGroup(group);
+        return;
+      }
+    }
+  }
+
+  function dragStart(event: DragEvent, row: TreeRow) {
+    if (row.kind === "device") dragging = { kind: "device", id: row.device.id };
+    else if (row.groupId) dragging = { kind: "group", id: row.groupId };
+    else return;
+    event.dataTransfer?.setData(DRAG_TYPE, dragging.id);
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
+  }
+
+  /** Grupo de destino ao soltar em `row` (`null` = raiz), ou `undefined` se não pode. */
+  function dropTarget(row: TreeRow | null): string | null | undefined {
+    if (!dragging || !folders) return undefined;
+    const target = !row ? null : row.kind === "group" ? row.groupId : row.device.groupId;
+    if (dragging.kind === "device") {
+      const device = $inventory.devices.find((d) => d.id === dragging?.id);
+      return device && device.groupId !== target ? target : undefined;
+    }
+    const group = $inventory.groups.find((g) => g.id === dragging?.id);
+    const inside = target !== null && subtreeIds($inventory.groups, dragging.id).has(target);
+    return group && !inside && group.parentId !== target ? target : undefined;
+  }
+
+  function dragOver(event: DragEvent, row: TreeRow | null) {
+    event.stopPropagation();
+    const target = dropTarget(row);
+    if (target === undefined) {
+      dropKey = null;
+      return;
+    }
+    event.preventDefault();
+    dropKey = target ?? "root";
+  }
+
+  async function drop(event: DragEvent, row: TreeRow | null) {
+    event.preventDefault();
+    event.stopPropagation();
+    const target = dropTarget(row);
+    const source = dragging;
+    dragging = null;
+    dropKey = null;
+    if (target === undefined || !source) return;
+    await mutate(() =>
+      source.kind === "device" ? api.moveDevice(source.id, target) : api.moveGroup(source.id, target),
+    );
+  }
+
+  function dragEnd() {
+    dragging = null;
+    dropKey = null;
+  }
+</script>
+
+<div
+  bind:this={tree}
+  class="mt-2 min-h-0 flex-1 overflow-y-auto px-1 pb-6 {dropKey === 'root' ? 'bg-accent-soft/50' : ''}"
+  role="tree"
+  tabindex="-1"
+  aria-label="Árvore de dispositivos"
+  oncontextmenu={backgroundMenu}
+  ondragover={(e) => dragOver(e, null)}
+  ondrop={(e) => drop(e, null)}
+>
+  {#each rows as row, index (row.key)}
+    {const selected = $derived(isSelected(row))}
+    {const device = $derived(row.kind === "device" ? row.device : null)}
+    <div
+      class="group flex h-[30px] items-center gap-1.5 rounded pr-1
+        {selected ? 'bg-accent-soft text-ink' : 'hover:bg-surface'}
+        {dropKey === row.key ? 'outline-1 outline-accent -outline-offset-1' : ''}"
+      style:padding-left="{row.depth * 14 + 4}px"
+      role="treeitem"
+      aria-level={row.depth + 1}
+      aria-selected={selected}
+      aria-expanded={row.kind === "group" ? row.expanded : undefined}
+      tabindex={row.key === tabKey ? 0 : -1}
+      title={device ? `${device.name} — ${device.host}:${device.port}` : undefined}
+      draggable={folders}
+      onclick={() => select(row)}
+      ondblclick={() => (row.kind === "device" ? editDevice(row.device) : toggleCollapsed(row.key))}
+      onkeydown={(e) => onKey(e, row, index)}
+      onfocus={() => (focusKey = row.key)}
+      oncontextmenu={(e) => menu(e, row)}
+      ondragstart={(e) => dragStart(e, row)}
+      ondragover={(e) => dragOver(e, row)}
+      ondrop={(e) => drop(e, row)}
+      ondragend={dragEnd}
+    >
+      {#if row.kind === "group"}
+        <button
+          type="button"
+          class="grid h-5 w-4 flex-none place-items-center text-faint hover:text-ink"
+          tabindex="-1"
+          aria-label={row.expanded ? "Recolher" : "Expandir"}
+          onclick={(e) => {
+            e.stopPropagation();
+            toggleCollapsed(row.key);
+          }}
+        >
+          {#if row.expanded}<ChevronDown size={14} />{:else}<ChevronRight size={14} />{/if}
+        </button>
+        <Folder size={14} class="flex-none text-dim" />
+        <span class="min-w-0 flex-1 truncate font-medium">{row.name}</span>
+        <span class="flex-none pr-1 text-[11px] text-faint tabular-nums">{row.count}</span>
+      {:else}
+        <span
+          class="ml-1 h-3.5 w-[3px] flex-none rounded-full"
+          style:background={row.device.color ?? "var(--color-edge)"}
+          aria-hidden="true"
+        ></span>
+        <span class="min-w-0 flex-1 truncate">{row.device.name}</span>
+        {#if row.device.favorite && $view !== "favorites"}
+          <Star size={11} class="flex-none fill-current text-warn" />
+        {/if}
+        <span
+          class="flex-none font-mono text-[10px] {row.device.protocol === 'telnet' ? 'text-warn' : 'text-faint'}"
+        >
+          {row.device.protocol === "telnet" ? "TEL" : "SSH"}
+        </span>
+      {/if}
+      {#if row.kind === "device" || row.groupId}
+        <button
+          type="button"
+          class="icon-btn !h-5 !w-5 {selected ? '' : 'invisible group-hover:visible'}"
+          tabindex="-1"
+          aria-label="Ações"
+          onclick={(e) => menu(e, row)}
+        >
+          <Ellipsis size={14} />
+        </button>
+      {/if}
+    </div>
+  {:else}
+    <p class="px-3 py-6 text-center text-faint">
+      {#if $query}
+        Nada encontrado para “{$query}”.
+      {:else if $view === "favorites"}
+        Nenhum favorito. Marque a estrela de um dispositivo para vê-lo aqui.
+      {:else}
+        Nenhum dispositivo cadastrado.
+      {/if}
+    </p>
+  {/each}
+</div>

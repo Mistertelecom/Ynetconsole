@@ -1,0 +1,53 @@
+// Inventário, preferências e informações do aplicativo.
+import { get, writable } from "svelte/store";
+
+import { api, asCommandError } from "../api/client";
+import type { AppInfo, Inventory, Settings } from "../api/types";
+import { notify } from "./toasts";
+
+export const inventory = writable<Inventory>({ groups: [], devices: [], credentials: [] });
+export const settings = writable<Settings>({
+  defaultUsername: "",
+  defaultConnectTimeoutSecs: 15,
+  defaultKeepaliveSecs: 30,
+});
+export const appInfo = writable<AppInfo | null>(null);
+export const loadState = writable<"loading" | "ready" | "error">("loading");
+export const loadError = writable("");
+
+export async function refresh() {
+  inventory.set(await api.loadInventory());
+}
+
+export async function initialize() {
+  loadState.set("loading");
+  try {
+    const info = await api.appInfo();
+    appInfo.set(info);
+    if (info.startupError) throw new Error(info.startupError);
+    const [loaded, preferences] = await Promise.all([api.loadInventory(), api.getSettings()]);
+    inventory.set(loaded);
+    settings.set(preferences);
+    loadState.set("ready");
+  } catch (error) {
+    loadError.set(asCommandError(error).message);
+    loadState.set("error");
+  }
+}
+
+/** Executa uma alteração, relê o inventário e avisa o resultado. */
+export async function mutate(action: () => Promise<unknown>, success?: string): Promise<boolean> {
+  try {
+    await action();
+    if (success) notify(success);
+    return true;
+  } catch (error) {
+    notify(asCommandError(error).message, "error");
+    return false;
+  } finally {
+    // Também depois de erro: a tela pode estar desatualizada.
+    if (get(loadState) === "ready") {
+      await refresh().catch((error: unknown) => notify(asCommandError(error).message, "error"));
+    }
+  }
+}

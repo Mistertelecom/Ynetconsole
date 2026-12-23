@@ -1,0 +1,26 @@
+[package]
+name = "ynetconsole-manager"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+ynetconsole-core.workspace = true
+ynetconsole-db.workspace = true
+ynetconsole-vault.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+sqlx.workspace = true
+tempfile = "3"
+
+[lints]
+workspace = true

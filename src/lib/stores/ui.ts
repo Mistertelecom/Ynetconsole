@@ -1,0 +1,71 @@
+// Estado da tela. Nada sensível: só o que é visual vai ao localStorage.
+import { writable } from "svelte/store";
+
+import type { Credential, Device } from "../api/types";
+import type { GroupBy } from "../domain/tree";
+
+export type View = "devices" | "favorites" | "credentials" | "settings";
+export type Selection =
+  | { kind: "none" }
+  | { kind: "group"; id: string }
+  | { kind: "device"; id: string };
+
+export const view = writable<View>("devices");
+export const selection = writable<Selection>({ kind: "none" });
+export const query = writable("");
+
+/** Formulário de dispositivo aberto: novo (com grupo sugerido) ou edição. */
+export const deviceEditor = writable<{ device: Device | null; groupId: string | null } | null>(
+  null,
+);
+export const credentialEditor = writable<{ credential: Credential | null } | null>(null);
+
+function persisted<T>(key: string, initial: T, encode: (v: T) => string, decode: (s: string) => T) {
+  let start = initial;
+  try {
+    const stored = localStorage.getItem(key);
+    if (stored !== null) start = decode(stored);
+  } catch {
+    // Valor ilegível: fica o padrão.
+  }
+  const store = writable<T>(start);
+  store.subscribe((value) => localStorage.setItem(key, encode(value)));
+  return store;
+}
+
+export const groupBy = persisted<GroupBy>(
+  "tree.groupBy",
+  "folder",
+  String,
+  (s) => (s === "vendor" || s === "tag" ? s : "folder"),
+);
+
+export const collapsed = persisted<Set<string>>(
+  "tree.collapsed",
+  new Set(),
+  (v) => JSON.stringify([...v]),
+  (s) => new Set(JSON.parse(s) as string[]),
+);
+
+export const sidebarWidth = persisted<number>(
+  "layout.sidebar",
+  288,
+  String,
+  (s) => Math.min(480, Math.max(220, Number(s) || 288)),
+);
+
+export function toggleCollapsed(key: string) {
+  collapsed.update((set) => {
+    const next = new Set(set);
+    if (!next.delete(key)) next.add(key);
+    return next;
+  });
+}
+
+export function newDevice(groupId: string | null = null) {
+  deviceEditor.set({ device: null, groupId });
+}
+
+export function editDevice(device: Device) {
+  deviceEditor.set({ device, groupId: device.groupId });
+}

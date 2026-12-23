@@ -1,0 +1,26 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "Janela principal: somente os comandos do YNETCONSOLE e o seletor de arquivo.",
+  "windows": ["main"],
+  "permissions": [
+    "dialog:allow-open",
+    "allow-app-info",
+    "allow-load-inventory",
+    "allow-device-create",
+    "allow-device-update",
+    "allow-device-delete",
+    "allow-device-duplicate",
+    "allow-device-move",
+    "allow-device-set-favorite",
+    "allow-group-create",
+    "allow-group-rename",
+    "allow-group-move",
+    "allow-group-delete",
+    "allow-credential-create",
+    "allow-credential-update",
+    "allow-credential-delete",
+    "allow-settings-get",
+    "allow-settings-save"
+  ]
+}

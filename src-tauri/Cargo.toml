@@ -1,0 +1,32 @@
+[package]
+name = "ynetconsole"
+description = "Gerenciador de conexões SSH e Telnet"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "ynetconsole_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+ynetconsole-core.workspace = true
+ynetconsole-db.workspace = true
+ynetconsole-manager.workspace = true
+ynetconsole-vault.workspace = true
+rfd = { version = "0.18", default-features = false }
+serde.workspace = true
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tracing.workspace = true
+tracing-appender = "0.2"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[lints]
+workspace = true

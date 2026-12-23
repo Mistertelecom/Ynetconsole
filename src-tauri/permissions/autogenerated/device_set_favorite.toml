@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-device-set-favorite"
+description = "Enables the device_set_favorite command without any pre-configured scope."
+commands.allow = ["device_set_favorite"]
+
+[[permission]]
+identifier = "deny-device-set-favorite"
+description = "Denies the device_set_favorite command without any pre-configured scope."
+commands.deny = ["device_set_favorite"]
