@@ -8,6 +8,8 @@
   import DeviceDetails from "../devices/DeviceDetails.svelte";
   import DeviceTable from "../devices/DeviceTable.svelte";
   import SettingsView from "../settings/SettingsView.svelte";
+  import HistoryView from "../history/HistoryView.svelte";
+  import TerminalWorkspace from "../terminal/TerminalWorkspace.svelte";
 
   const device = $derived(
     $selection.kind === "device"
@@ -22,6 +24,7 @@
 </script>
 
 <main class="flex min-h-0 min-w-0 flex-1 flex-col bg-bg">
+  <TerminalWorkspace visible={$loadState === "ready" && $view === "terminal"} />
   {#if $loadState === "loading"}
     <p class="m-auto text-faint">Carregando…</p>
   {:else if $loadState === "error"}
@@ -39,6 +42,10 @@
         <button type="button" class="btn" onclick={() => initialize()}>Tentar novamente</button>
       {/if}
     </div>
+  {:else if $view === "terminal"}
+    <!-- Os terminais acima continuam montados nas outras seções. -->
+  {:else if $view === "history"}
+    <HistoryView />
   {:else if $view === "credentials"}
     <CredentialsView />
   {:else if $view === "settings"}

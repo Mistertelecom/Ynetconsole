@@ -32,6 +32,7 @@ function device(id: string, extra: Partial<Device> = {}): Device {
     hostKeyPolicy: "ask",
     terminalType: "xterm-256color",
     charset: "utf-8",
+    legacySsh: false,
     favorite: false,
     createdAt: 0,
     updatedAt: 0,

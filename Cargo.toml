@@ -1,9 +1,9 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/db", "crates/vault", "crates/manager", "src-tauri"]
+members = ["crates/core", "crates/db", "crates/vault", "crates/manager", "crates/transport", "crates/ssh", "crates/telnet", "crates/session", "crates/testserver", "src-tauri"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.94"
 publish = false
@@ -15,6 +15,11 @@ ynetconsole-core = { path = "crates/core" }
 ynetconsole-db = { path = "crates/db" }
 ynetconsole-vault = { path = "crates/vault" }
 ynetconsole-manager = { path = "crates/manager" }
+ynetconsole-transport = { path = "crates/transport" }
+ynetconsole-ssh = { path = "crates/ssh" }
+ynetconsole-telnet = { path = "crates/telnet" }
+ynetconsole-session = { path = "crates/session" }
+ynetconsole-testserver = { path = "crates/testserver" }
 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

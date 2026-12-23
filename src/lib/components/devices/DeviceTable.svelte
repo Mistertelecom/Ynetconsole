@@ -9,6 +9,7 @@
   import { byName, filterDevices, groupPath, subtreeIds } from "../../domain/tree";
   import { openMenu } from "../../stores/dialogs";
   import { inventory } from "../../stores/inventory";
+  import { connect } from "../../stores/sessions";
   import { newDevice, query, selection, view } from "../../stores/ui";
 
   let { groupId }: { groupId: string | null } = $props();
@@ -126,7 +127,8 @@
             class="h-9 border-b border-line/60 hover:bg-surface"
             tabindex="0"
             onclick={() => open(device)}
-            onkeydown={(e) => e.key === "Enter" && e.target === e.currentTarget && open(device)}
+            ondblclick={() => connect(device)}
+            onkeydown={(e) => e.key === "Enter" && e.target === e.currentTarget && connect(device)}
             oncontextmenu={(e) => openMenu(e, deviceMenu(device))}
           >
             <td class="pl-3">

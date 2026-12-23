@@ -23,6 +23,7 @@ export interface DeviceDraft {
   hostKeyPolicy: DeviceInput["hostKeyPolicy"];
   terminalType: string;
   charset: string;
+  legacySsh: boolean;
 }
 
 export const DEFAULT_PORTS = { ssh: 22, telnet: 23 } as const;
@@ -56,6 +57,7 @@ export function createDraft(
       hostKeyPolicy: "ask",
       terminalType: "xterm-256color",
       charset: "utf-8",
+      legacySsh: false,
     };
   }
   const credential = credentials.find((c) => c.id === device.credentialId);
@@ -96,5 +98,6 @@ export function toInput(draft: DeviceDraft): DeviceInput {
     hostKeyPolicy: draft.hostKeyPolicy,
     terminalType: draft.terminalType,
     charset: draft.charset,
+    legacySsh: draft.protocol === "ssh" && draft.legacySsh,
   };
 }

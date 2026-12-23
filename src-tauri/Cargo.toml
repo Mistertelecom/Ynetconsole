@@ -16,14 +16,18 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+encoding_rs = "0.8"
 ynetconsole-core.workspace = true
 ynetconsole-db.workspace = true
 ynetconsole-manager.workspace = true
+ynetconsole-session.workspace = true
 ynetconsole-vault.workspace = true
 rfd = { version = "0.18", default-features = false }
 serde.workspace = true
 tauri = { version = "2", features = [] }
+tauri-plugin-clipboard-manager = "2"
 tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
 tracing.workspace = true
 tracing-appender = "0.2"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }

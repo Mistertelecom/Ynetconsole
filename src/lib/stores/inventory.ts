@@ -10,6 +10,11 @@ export const settings = writable<Settings>({
   defaultUsername: "",
   defaultConnectTimeoutSecs: 15,
   defaultKeepaliveSecs: 30,
+  terminalFontSize: 14,
+  scrollbackLines: 5000,
+  autoReconnect: true,
+  confirmMultilinePaste: true,
+  copyOnSelect: false,
 });
 export const appInfo = writable<AppInfo | null>(null);
 export const loadState = writable<"loading" | "ready" | "error">("loading");
@@ -29,6 +34,8 @@ export async function initialize() {
     inventory.set(loaded);
     settings.set(preferences);
     loadState.set("ready");
+    const restore = info.restoreNotice;
+    if (restore) notify(restore.message, restore.failed ? "error" : undefined);
   } catch (error) {
     loadError.set(asCommandError(error).message);
     loadState.set("error");

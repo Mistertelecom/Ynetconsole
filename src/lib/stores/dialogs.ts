@@ -4,6 +4,8 @@ import { writable } from "svelte/store";
 export interface PromptRequest {
   title: string;
   message?: string;
+  /** Texto mostrado como está, linha a linha. */
+  detail?: string;
   confirmLabel: string;
   danger?: boolean;
   /** Presente quando há um campo de texto. */
@@ -20,6 +22,7 @@ function ask(request: Omit<PromptRequest, "resolve">): Promise<string | null> {
 export async function askConfirm(request: {
   title: string;
   message: string;
+  detail?: string;
   confirmLabel: string;
   danger?: boolean;
 }): Promise<boolean> {

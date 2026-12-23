@@ -18,6 +18,23 @@ const COMMANDS: &[&str] = &[
     "credential_delete",
     "settings_get",
     "settings_save",
+    "session_open",
+    "session_input",
+    "session_resize",
+    "session_ack",
+    "session_answer",
+    "session_close",
+    "session_close_all",
+    "known_hosts_list",
+    "known_host_forget",
+    "history_list",
+    "history_clear",
+    "data_export",
+    "data_import",
+    "data_backup",
+    "data_restore",
+    "data_restore_cancel",
+    "app_restart",
 ];
 
 fn main() {

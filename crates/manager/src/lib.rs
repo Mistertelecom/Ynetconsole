@@ -12,9 +12,16 @@ use ynetconsole_db::{
 };
 use ynetconsole_vault::{SharedVault, VaultError};
 
+mod connection;
 mod credential_service;
 mod device_service;
 mod group_service;
+mod transfer;
+
+pub use connection::ConnectionSpec;
+pub use transfer::ImportSummary;
+pub use ynetconsole_db::history::HistoryEntry;
+pub use ynetconsole_db::known_hosts::KnownHost;
 
 const SETTINGS_KEY: &str = "settings";
 

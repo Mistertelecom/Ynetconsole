@@ -284,6 +284,15 @@
               </select>
             {/snippet}
           </Field>
+          <div class="col-span-2">
+            <label class="flex items-center gap-2">
+              <input type="checkbox" bind:checked={draft.legacySsh} /> Permitir algoritmos SSH antigos
+            </label>
+            <p class="mt-1 text-[11.5px] text-faint">
+              Para equipamentos que só falam SHA-1, CBC ou DH group1. Enfraquece a segurança desta
+              conexão: ligue só onde precisar.
+            </p>
+          </div>
         {/if}
         <Field label="Tipo de terminal" error={errors.terminalType}>
           {#snippet children()}

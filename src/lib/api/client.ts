@@ -1,5 +1,7 @@
 // Único ponto do frontend que fala com o backend.
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
+import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { open } from "@tauri-apps/plugin-dialog";
 
 import type {
@@ -10,7 +12,12 @@ import type {
   Device,
   DeviceInput,
   Group,
+  HistoryEntry,
+  ImportSummary,
   Inventory,
+  KnownHost,
+  SessionAnswer,
+  SessionEvent,
   Settings,
 } from "./types";
 
@@ -40,6 +47,44 @@ export const api = {
 
   getSettings: () => invoke<Settings>("settings_get"),
   saveSettings: (settings: Settings) => invoke<Settings>("settings_save", { settings }),
+
+  /** Abre a sessão; a saída chega em `onData`, o estado em `onEvent`. */
+  openSession(
+    deviceId: string,
+    cols: number,
+    rows: number,
+    onData: (bytes: Uint8Array) => void,
+    onEvent: (event: SessionEvent) => void,
+  ) {
+    const data = new Channel<ArrayBuffer>((buffer) => onData(new Uint8Array(buffer)));
+    const events = new Channel<SessionEvent>(onEvent);
+    return invoke<number>("session_open", { deviceId, cols, rows, onData: data, onEvent: events });
+  },
+  writeSession: (id: number, bytes: Uint8Array) =>
+    invoke<void>("session_input", bytes, { headers: { "x-session-id": String(id) } }),
+  resizeSession: (id: number, cols: number, rows: number) =>
+    invoke<void>("session_resize", { id, cols, rows }),
+  ackSession: (id: number, bytes: number) => invoke<void>("session_ack", { id, bytes }),
+  answerSession: (id: number, question: number, answer: SessionAnswer) =>
+    invoke<void>("session_answer", { id, question, answer }),
+  closeSession: (id: number) => invoke<void>("session_close", { id }),
+  closeAllSessions: () => invoke<void>("session_close_all"),
+
+  knownHosts: () => invoke<KnownHost[]>("known_hosts_list"),
+  forgetHost: (host: string, port: number) => invoke<void>("known_host_forget", { host, port }),
+  history: () => invoke<HistoryEntry[]>("history_list"),
+  clearHistory: () => invoke<void>("history_clear"),
+
+  exportData: (format: "json" | "csv") => invoke<string | null>("data_export", { format }),
+  importData: () => invoke<ImportSummary | null>("data_import"),
+  backupData: () => invoke<string | null>("data_backup"),
+  restoreData: () => invoke<boolean>("data_restore"),
+  cancelRestore: () => invoke<void>("data_restore_cancel"),
+  restartApp: () => invoke<void>("app_restart"),
+
+  copyText: (text: string) => writeText(text),
+  pasteText: () => readText(),
+  openLink: (url: string) => openUrl(url),
 
   /** Seletor nativo; devolve só o caminho, o arquivo não é lido aqui. */
   async pickPrivateKey(): Promise<string | null> {

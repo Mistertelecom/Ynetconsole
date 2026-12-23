@@ -5,6 +5,8 @@
   import { appInfo, settings } from "../../stores/inventory";
   import { notify } from "../../stores/toasts";
   import Field from "../ui/Field.svelte";
+  import DataTools from "./DataTools.svelte";
+  import KnownHosts from "./KnownHosts.svelte";
 
   const draft = $state({ ...get(settings) });
   let errors = $state<Record<string, string>>({});
@@ -20,6 +22,11 @@
           defaultUsername: draft.defaultUsername,
           defaultConnectTimeoutSecs: Math.max(0, Math.trunc(draft.defaultConnectTimeoutSecs ?? 0)),
           defaultKeepaliveSecs: Math.max(0, Math.trunc(draft.defaultKeepaliveSecs ?? 0)),
+          terminalFontSize: Math.max(0, Math.trunc(draft.terminalFontSize ?? 0)),
+          scrollbackLines: Math.max(0, Math.trunc(draft.scrollbackLines ?? 0)),
+          autoReconnect: draft.autoReconnect,
+          confirmMultilinePaste: draft.confirmMultilinePaste,
+          copyOnSelect: draft.copyOnSelect,
         }),
       );
       Object.assign(draft, get(settings));
@@ -57,8 +64,33 @@
           {/snippet}
         </Field>
       </div>
+      <h3 class="section-title mt-3 border-b border-line pb-1">Terminal e sessões</h3>
+      <div class="grid grid-cols-2 gap-2">
+        <Field label="Tamanho da fonte" error={errors.terminalFontSize}>
+          {#snippet children(invalid)}
+            <input class="input" type="number" min="8" max="32" bind:value={draft.terminalFontSize} aria-invalid={invalid} />
+          {/snippet}
+        </Field>
+        <Field label="Linhas de histórico" error={errors.scrollbackLines}>
+          {#snippet children(invalid)}
+            <input class="input" type="number" min="100" max="100000" bind:value={draft.scrollbackLines} aria-invalid={invalid} />
+          {/snippet}
+        </Field>
+      </div>
+      <label class="flex items-center gap-2">
+        <input type="checkbox" bind:checked={draft.autoReconnect} /> Reconectar quando a conexão cair
+      </label>
+      <label class="flex items-center gap-2">
+        <input type="checkbox" bind:checked={draft.confirmMultilinePaste} /> Confirmar antes de colar várias linhas
+      </label>
+      <label class="flex items-center gap-2">
+        <input type="checkbox" bind:checked={draft.copyOnSelect} /> Copiar ao selecionar
+      </label>
       <button type="submit" class="btn btn-primary self-start" disabled={!dirty}>Salvar ajustes</button>
     </form>
+
+    <DataTools />
+    <KnownHosts />
 
     <section>
       <h3 class="section-title border-b border-line pb-1">Onde ficam os dados</h3>

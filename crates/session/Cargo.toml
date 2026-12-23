@@ -1,0 +1,29 @@
+[package]
+name = "ynetconsole-session"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+ynetconsole-core.workspace = true
+ynetconsole-manager.workspace = true
+encoding_rs = "0.8"
+serde.workspace = true
+thiserror.workspace = true
+ynetconsole-transport.workspace = true
+ynetconsole-ssh.workspace = true
+ynetconsole-telnet.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+ynetconsole-db.workspace = true
+ynetconsole-testserver.workspace = true
+ynetconsole-vault.workspace = true
+tempfile = "3"
+
+[lints]
+workspace = true

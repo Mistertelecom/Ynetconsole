@@ -18,6 +18,7 @@
   import { buildRows, subtreeIds, type TreeRow } from "../../domain/tree";
   import { openMenu } from "../../stores/dialogs";
   import { inventory, mutate } from "../../stores/inventory";
+  import { connect } from "../../stores/sessions";
   import {
     collapsed,
     editDevice,
@@ -117,6 +118,7 @@
       case "Enter":
       case " ":
         handled();
+        if (row.kind === "device" && event.key === "Enter") return connect(row.device);
         select(row);
         if (row.kind === "group" && row.groupId) toggleCollapsed(row.key);
         return;
@@ -214,7 +216,7 @@
       title={device ? `${device.name} — ${device.host}:${device.port}` : undefined}
       draggable={folders}
       onclick={() => select(row)}
-      ondblclick={() => (row.kind === "device" ? editDevice(row.device) : toggleCollapsed(row.key))}
+      ondblclick={() => (row.kind === "device" ? connect(row.device) : toggleCollapsed(row.key))}
       onkeydown={(e) => onKey(e, row, index)}
       onfocus={() => (focusKey = row.key)}
       oncontextmenu={(e) => menu(e, row)}

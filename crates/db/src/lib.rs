@@ -9,9 +9,12 @@ use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, S
 use sqlx::{Sqlite, SqlitePool, Transaction};
 use thiserror::Error;
 
+pub mod backup;
 pub mod credentials;
 pub mod devices;
 pub mod groups;
+pub mod history;
+pub mod known_hosts;
 pub mod settings;
 
 pub use sqlx::SqliteConnection;
@@ -54,6 +57,7 @@ impl Database {
             .connect_with(options)
             .await?;
         sqlx::migrate!().run(&pool).await?;
+        history::close_orphans(&pool).await?;
         Ok(Self { pool })
     }
 

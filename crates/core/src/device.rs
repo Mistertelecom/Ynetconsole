@@ -105,6 +105,8 @@ pub struct Device {
     pub host_key_policy: HostKeyPolicy,
     pub terminal_type: String,
     pub charset: String,
+    /// Aceita algoritmos SSH antigos (SHA-1, CBC, DH group1) neste dispositivo.
+    pub legacy_ssh: bool,
     pub favorite: bool,
     pub created_at: i64,
     pub updated_at: i64,
@@ -138,6 +140,8 @@ pub struct DeviceInput {
     pub host_key_policy: HostKeyPolicy,
     pub terminal_type: String,
     pub charset: String,
+    #[serde(default)]
+    pub legacy_ssh: bool,
 }
 
 impl DeviceInput {
@@ -197,6 +201,7 @@ impl DeviceInput {
                 private_key_path(self.auth_method, self.private_key_path.as_deref())?;
         }
 
+        self.legacy_ssh &= self.protocol == Protocol::Ssh;
         self.tags = normalize_tags(&self.tags)?;
         self.color = match self.color.as_deref().map(str::trim) {
             None | Some("") => None,
@@ -282,6 +287,7 @@ mod tests {
             host_key_policy: HostKeyPolicy::Ask,
             terminal_type: "xterm-256color".into(),
             charset: "utf-8".into(),
+            legacy_ssh: false,
         }
     }
 

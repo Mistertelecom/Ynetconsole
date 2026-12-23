@@ -4,7 +4,13 @@ import { writable } from "svelte/store";
 import type { Credential, Device } from "../api/types";
 import type { GroupBy } from "../domain/tree";
 
-export type View = "devices" | "favorites" | "credentials" | "settings";
+export type View =
+  | "devices"
+  | "favorites"
+  | "terminal"
+  | "credentials"
+  | "history"
+  | "settings";
 export type Selection =
   | { kind: "none" }
   | { kind: "group"; id: string }

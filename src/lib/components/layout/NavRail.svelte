@@ -1,15 +1,20 @@
 <script lang="ts">
+  import History from "@lucide/svelte/icons/history";
   import KeyRound from "@lucide/svelte/icons/key-round";
   import Server from "@lucide/svelte/icons/server";
   import Settings from "@lucide/svelte/icons/settings";
+  import SquareTerminal from "@lucide/svelte/icons/square-terminal";
   import Star from "@lucide/svelte/icons/star";
 
+  import { tabs } from "../../stores/sessions";
   import { selection, view, type View } from "../../stores/ui";
 
   const top = [
     { id: "devices", label: "Dispositivos", icon: Server },
     { id: "favorites", label: "Favoritos", icon: Star },
+    { id: "terminal", label: "Sessões", icon: SquareTerminal },
     { id: "credentials", label: "Credenciais", icon: KeyRound },
+    { id: "history", label: "Histórico", icon: History },
   ] as const;
   const bottom = [{ id: "settings", label: "Ajustes", icon: Settings }] as const;
 
@@ -31,6 +36,9 @@
     >
       <entry.icon size={18} strokeWidth={1.75} />
       {entry.label}
+      {#if entry.id === "terminal" && $tabs.length}
+        <span class="absolute top-1 right-2 rounded-full bg-accent-soft px-1 text-[10px] text-ink tabular-nums">{$tabs.length}</span>
+      {/if}
     </button>
   {/snippet}
 

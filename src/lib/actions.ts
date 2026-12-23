@@ -5,6 +5,7 @@ import { api } from "./api/client";
 import type { Device, Group } from "./api/types";
 import { askConfirm, askText, type MenuItem } from "./stores/dialogs";
 import { inventory, mutate } from "./stores/inventory";
+import { connect } from "./stores/sessions";
 import { editDevice, newDevice, selection } from "./stores/ui";
 
 export function toggleFavorite(device: Device) {
@@ -76,7 +77,8 @@ export async function removeGroup(group: Group) {
 
 export function deviceMenu(device: Device): MenuItem[] {
   return [
-    { label: "Editar", run: () => editDevice(device) },
+    { label: "Conectar", run: () => connect(device) },
+    { label: "Editar", run: () => editDevice(device), separator: true },
     { label: "Duplicar", run: () => void duplicate(device) },
     {
       label: device.favorite ? "Remover dos favoritos" : "Adicionar aos favoritos",

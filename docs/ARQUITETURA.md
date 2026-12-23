@@ -1,6 +1,6 @@
 # YNETCONSOLE — Análise técnica e arquitetura
 
-Data: 23/12/2026. Este documento é o resultado da Fase 1. O que já está implementado aparece marcado com **[feito]**; o resto é projeto, ainda sem código.
+Data: 23/12/2026. Este documento é o resultado da Fase 1. Na versão 0.2.0 o projeto descrito aqui está implementado, salvo o que a tabela "Situação das fases" lista como aberto.
 
 ## 1. Arquitetura geral
 
@@ -12,12 +12,12 @@ Data: 23/12/2026. Este documento é o resultado da Fase 1. O que já está imple
 ┌───────────────▼───────────────────────────────────────┴──────────────────────┐
 │ src-tauri (app)      comandos finos: validam a chamada e delegam              │
 ├───────────────────────────────────────────────────────────────────────────────┤
-│ ynetconsole-manager   casos de uso: dispositivos, grupos, credenciais   [feito]│
-│ ynetconsole-session   ciclo de vida das sessões                        (Fase 4)│
-│ ynetconsole-ssh / -telnet   transportes                                (Fase 4)│
+│ ynetconsole-manager   casos de uso: dispositivos, grupos, credenciais  │
+│ ynetconsole-session   ciclo de vida das sessões                               │
+│ ynetconsole-ssh / -telnet   transportes                                       │
 ├───────────────────────────────────────────────────────────────────────────────┤
-│ ynetconsole-db (SQLite) [feito] │ ynetconsole-vault (cofre do SO) [feito]       │
-│ ynetconsole-core: tipos, validação e erros, sem I/O              [feito]       │
+│ ynetconsole-db (SQLite) │ ynetconsole-vault (cofre do SO)       │
+│ ynetconsole-core: tipos, validação e erros, sem I/O                    │
 └───────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -27,7 +27,7 @@ Regras de dependência:
 - Só `db` escreve SQL. Só `vault` fala com o cofre do sistema.
 - O frontend nunca abre socket, nunca recebe senha de volta e não acessa o banco.
 - Os crates de protocolo implementam um mesmo trait `Transport`; trocar a biblioteca SSH não toca no gerenciador de sessões.
-- Crates de fases futuras só são criados quando houver código neles.
+- `ynetconsole-transport` guarda o contrato; `ynetconsole-testserver` é o servidor SSH de laboratório dos testes.
 
 ## 2. Estrutura de diretórios
 
@@ -59,7 +59,7 @@ Regras de dependência:
 | Telnet | Máquina de estados própria (Fase 4) | As opções do crates.io são abandonadas (`libtelnet-rs`, 2021) ou voltadas a MUD; o protocolo é pequeno e fica 100% testável |
 | Charset | `encoding_rs` (Fase 4) | Equipamentos antigos em Latin-1 |
 | Banco | SQLx 0.9 + SQLite embutido | Assíncrono, migrações versionadas no binário; a API aceita só SQL estático, o que impede concatenar entrada |
-| Cofre | `keyring-core` + store nativo por SO | Credential Manager, Keychain e Secret Service; sem arquivo de senhas próprio |
+| Cofre | `keyring-core` + store nativo por SO | Credential Manager (Windows) e Secret Service (Linux); sem arquivo de senhas próprio |
 | Segredos em memória | `zeroize` | Zera o buffer da senha ao descartar |
 | Log | `tracing` + `tracing-appender` | Arquivo diário, 7 dias de retenção |
 | Frontend | Svelte 5, TypeScript 6, Vite 8, Tailwind 4 | TypeScript 7 ficou de fora por ser recente demais para o ferramental Svelte |
@@ -109,22 +109,22 @@ Desconectado → Conectando → Conectado → Encerrando → Desconectado
 - Reconexão com espera exponencial (1, 2, 4… 30 s) só depois de uma queda. **Falha de autenticação nunca é repetida automaticamente**: RouterOS e OLTs bloqueiam o usuário ou o IP.
 - Limite global de sessões (padrão 100) e de handshakes simultâneos (8), configuráveis.
 - SSH: `shell` com PTY, `window-change`, keepalive por dispositivo, host key conferida sempre (pergunta na primeira vez, bloqueia se mudar). Algoritmos antigos (ssh-rsa/SHA-1, CBC, DH group1) só por opção explícita no dispositivo.
-- Telnet: IAC, WILL/WONT/DO/DONT sem laço de negociação, subnegociação, ECHO, SGA, TTYPE, NAWS e BINARY; `IAC IAC` para o byte 255; o parser aceita sequências partidas entre pacotes.
+- Telnet: login automático quando há senha salva; IAC, WILL/WONT/DO/DONT sem laço de negociação, subnegociação, ECHO, SGA, TTYPE, NAWS e BINARY; `IAC IAC` para o byte 255; o parser aceita sequências partidas entre pacotes.
 
 ## 6. Comunicação Rust ↔ Svelte
 
 | Fluxo | Mecanismo |
 |---|---|
-| Pedido e resposta (CRUD) **[feito]** | `invoke`; erros tipados `{ code, message, field }` |
+| Pedido e resposta (CRUD) | `invoke`; erros tipados `{ code, message, field }` |
 | Saída do terminal | `ipc::Channel` por sessão, com bytes crus (sem JSON nem base64) |
 | Teclado | `invoke` com corpo binário e id da sessão no cabeçalho |
 | Estado da sessão | evento de baixa frequência |
 
-Segurança da fronteira **[feito]**: CSP restrita, `withGlobalTauri` desligado, cada comando declarado no manifesto e liberado um a um para a janela `main`, e toda entrada validada de novo no Rust.
+Segurança da fronteira: CSP restrita, `withGlobalTauri` desligado, cada comando declarado no manifesto e liberado um a um para a janela `main`, e toda entrada validada de novo no Rust.
 
 ## 7. Memória e desempenho
 
-- Inventário carregado em uma chamada; busca e árvore são funções puras no frontend **[feito]**.
+- Inventário carregado em uma chamada; busca e árvore são funções puras no frontend.
 - Componentes assinam só o store de que precisam. A saída do terminal **não passa por store**: vai do `Channel` direto para a instância do xterm.
 - Uma instância do xterm por aba aberta, com `scrollback` configurável (padrão 5 000 linhas). Aba oculta não renderiza; renderizador WebGL só na aba visível.
 - No Rust, `bytes::Bytes` para fatiar sem copiar; buffers limitados em toda fila.
@@ -134,8 +134,8 @@ Segurança da fronteira **[feito]**: CSP restrita, `withGlobalTauri` desligado, 
 
 | Nível | O que cobre |
 |---|---|
-| Unidade | validação, árvore e busca **[feito]**; parser Telnet com entrada partida byte a byte (Fase 4) |
-| Integração **[feito p/ Fase 3]** | gerenciador sobre SQLite real em arquivo, migrações, integridade, segredos fora do banco, entradas maliciosas |
+| Unidade | validação, árvore e busca; parser Telnet com entrada partida byte a byte (Fase 4) |
+| Integração  | gerenciador sobre SQLite real em arquivo, migrações, integridade, segredos fora do banco, entradas maliciosas |
 | Cofre | gravação, leitura e remoção reais no cofre do SO (teste `ignored`, rodado à mão) |
 | Protocolo (Fase 4) | cliente contra servidor `russh` e servidor Telnet locais: protocolo real, sem simulação |
 | Carga (Fase 7) | 10, 30, 50 e 100 sessões: memória total e por sessão, CPU, tempo de conexão, latência de eco, comportamento após queda |
@@ -146,23 +146,22 @@ Segurança da fronteira **[feito]**: CSP restrita, `withGlobalTauri` desligado, 
 | Risco | Impacto | Mitigação |
 |---|---|---|
 | Equipamento antigo exige algoritmo SSH que o `russh` não oferece ou desativa | OLT/switch não conecta | Opção de compatibilidade por dispositivo; testar com os equipamentos reais logo no início da Fase 4; DSA e 3DES são features à parte |
-| Variação de Telnet entre fabricantes (login, paginação) | Sessão estranha | Parser tolerante, log de negociação opcional, sem autologin por padrão |
+| Variação de Telnet entre fabricantes (login, paginação) | Sessão estranha | Parser tolerante, log de negociação opcional, autologin só com senha salva |
 | Vazão do IPC no WebView2 com saída volumosa | Interface trava | Lotes, crédito e teste de carga antes de fechar a Fase 5 |
 | Cofre do Windows limita o segredo a 2 560 bytes | Senha longa recusada | Limite de 1 024 caracteres validado; a chave privada fica em arquivo, só o caminho vai ao banco |
 | Linux sem Secret Service | Sem onde guardar senha | Erro claro; nunca cair para texto puro |
 | Banco e cofre não têm transação em comum | Segredo órfão ou ausente | Escritas serializadas, com compensação se o banco falhar |
 | Instalador sem assinatura | Aviso do SmartScreen | Assinar na Fase 8 (exige certificado) |
-| Build só validado no Windows | macOS/Linux podem quebrar | CI com os três sistemas antes de distribuir |
+| Linux só conferido no CI (testes e abertura do `.deb`) | Defeito visível só no uso | Teste manual numa distribuição real; macOS fora do escopo por enquanto |
 
 ## Situação das fases
 
 | Fase | Situação |
 |---|---|
-| 1 Planejamento | feita |
-| 2 Fundação | feita |
-| 3 Dispositivos | feita |
-| 4 Conectividade · 5 Terminal · 6 Segurança · 7 Testes e otimização · 8 Distribuição | pendentes |
+| 1 Planejamento · 2 Fundação · 3 Dispositivos | feitas |
+| 4 Conectividade · 5 Terminal | feitas, testadas contra servidores de laboratório |
+| 6 Segurança | cofre, chave do servidor e permissões mínimas feitos |
+| 7 Testes e otimização | 50 sessões e controle de fluxo testados; faltam 100 sessões e testes de horas |
+| 8 Distribuição | instalador NSIS (Windows) e `.deb`/AppImage (Linux), sem assinatura |
 
-Parte da Fase 6 já existe porque o cadastro guarda senhas: cofre do SO e permissões mínimas.
-
-Ainda sem fase definida: backup e restauração do banco, importação e exportação JSON/CSV.
+Falta validar com equipamentos físicos.

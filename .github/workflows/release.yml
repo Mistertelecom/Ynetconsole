@@ -1,0 +1,99 @@
+name: Release
+
+# A tag `v*` builds the Windows installer and the Linux packages and publishes
+# them with their SHA-256. Run it by hand to build and check without publishing.
+# Nothing is code-signed.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            bundles: nsis
+          # The oldest runner with WebKitGTK 4.1, so the packages run on more distributions.
+          - os: ubuntu-22.04
+            bundles: deb,appimage
+    env:
+      CARGO_INCREMENTAL: "0"
+      APPIMAGE_EXTRACT_AND_RUN: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ynetconsole-release-${{ matrix.os }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Check that the tag matches the version
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: test "v$(node -p "require('./src-tauri/tauri.conf.json').version")" = "$GITHUB_REF_NAME"
+      - name: Linux Tauri dependencies
+        if: runner.os == 'Linux'
+        run: |
+          for i in 1 2 3; do
+            sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev file patchelf xvfb dbus-x11 gnome-keyring && break
+            echo "apt-get attempt $i failed; retrying..."
+            sleep 5
+          done
+      - run: npm ci
+      - run: npx tauri build --bundles ${{ matrix.bundles }}
+      # Installs the package and opens the app on a virtual display: it has to stay
+      # up and open its database and the Secret Service.
+      - name: Smoke test the .deb
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y ./target/release/bundle/deb/*.deb
+          export YNETCONSOLE_DATA_DIR="$RUNNER_TEMP/smoke"
+          dbus-run-session -- bash -c '
+            echo -n smoke | gnome-keyring-daemon --unlock --components=secrets >/dev/null
+            timeout 25 xvfb-run -a ynetconsole
+            test $? -eq 124'
+          cat "$YNETCONSOLE_DATA_DIR"/logs/*
+          grep -q "iniciando" "$YNETCONSOLE_DATA_DIR"/logs/*
+          ! grep -q "ERROR" "$YNETCONSOLE_DATA_DIR"/logs/*
+          test -f "$YNETCONSOLE_DATA_DIR/ynetconsole.db"
+      - name: Collect the packages
+        shell: bash
+        run: |
+          mkdir out
+          find target/release/bundle -type f \( -name '*-setup.exe' -o -name '*.deb' -o -name '*.AppImage' \) -exec cp {} out/ \;
+          cd out
+          for f in *; do sha256sum "$f" > "$f.sha256"; done
+          ls -l
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ynetconsole-${{ runner.os }}
+          path: out/
+          if-no-files-found: error
+
+  publish:
+    name: publish
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --title "Ynetconsole ${GITHUB_REF_NAME#v}" --notes "Changes: https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md"

@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+tokio = { workspace = true, features = ["time"] }
+serde.workspace = true
 ynetconsole-core.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true

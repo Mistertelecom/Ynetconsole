@@ -1,6 +1,7 @@
 use serde::Serialize;
 use ynetconsole_core::CoreError;
 use ynetconsole_manager::ManagerError;
+use ynetconsole_session::SessionError;
 
 /// Erro devolvido ao frontend. Detalhes internos ficam só no log.
 #[derive(Debug, Serialize)]
@@ -17,6 +18,10 @@ impl CommandError {
             message: message.into(),
             field: None,
         }
+    }
+
+    pub fn invalid(message: impl Into<String>) -> Self {
+        Self::new("invalid", message)
     }
 
     pub fn startup(message: &str) -> Self {
@@ -45,6 +50,18 @@ impl From<ManagerError> for CommandError {
             ManagerError::Internal(e) => {
                 tracing::error!(error = %e, "falha interna");
                 Self::new("internal", "Falha interna. Detalhes no log.")
+            }
+        }
+    }
+}
+
+impl From<SessionError> for CommandError {
+    fn from(error: SessionError) -> Self {
+        match error {
+            SessionError::Manager(e) => e.into(),
+            SessionError::Gone => Self::new("gone", error.to_string()),
+            SessionError::Limit | SessionError::TooLarge | SessionError::Size => {
+                Self::new("invalid", error.to_string())
             }
         }
     }

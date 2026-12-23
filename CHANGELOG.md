@@ -3,6 +3,36 @@
 Cada versão traz os mesmos pontos em português e inglês.
 Every version carries the same points in Portuguese and English.
 
+## 0.2.0
+
+### Português
+
+**Novo**
+- Conexões SSH (senha, keyboard-interactive e chave privada) e Telnet, em abas.
+- Conferência da chave do servidor: confirmação na primeira vez e bloqueio se mudar.
+- Algoritmos antigos (SHA-1, CBC, ssh-rsa) como opção por dispositivo.
+- Terminal com cores, Unicode, busca, links, confirmação de colagem e reconexão após queda.
+- Histórico de conexões.
+- Exportação e importação em JSON e CSV (sem senhas), backup e restauração do banco.
+- Instalador para Windows e pacotes `.deb` e AppImage para Linux (sem assinatura de código).
+
+**Ainda não tem**
+- Validação com equipamentos físicos, teste manual no Linux, suporte a macOS, gravação da sessão em arquivo e painéis divididos.
+
+### English
+
+**New**
+- SSH (password, keyboard-interactive and private key) and Telnet sessions in tabs.
+- Host key checking: confirmation the first time, blocked if it changes.
+- Legacy algorithms (SHA-1, CBC, ssh-rsa) as a per-device option.
+- Terminal with colors, Unicode, search, links, paste confirmation and reconnection after a drop.
+- Connection history.
+- JSON and CSV export and import (no passwords), database backup and restore.
+- Windows installer and Linux `.deb` and AppImage packages (not code-signed).
+
+**Not yet**
+- Validation with physical equipment, manual testing on Linux, macOS support, saving session output and split panes.
+
 ## 0.1.0
 
 ### Português

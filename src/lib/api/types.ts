@@ -32,6 +32,8 @@ export interface Device {
   hostKeyPolicy: HostKeyPolicy;
   terminalType: string;
   charset: string;
+  /** Aceita algoritmos SSH antigos neste dispositivo. */
+  legacySsh: boolean;
   favorite: boolean;
   createdAt: number;
   updatedAt: number;
@@ -75,6 +77,11 @@ export interface Settings {
   defaultUsername: string;
   defaultConnectTimeoutSecs: number;
   defaultKeepaliveSecs: number;
+  terminalFontSize: number;
+  scrollbackLines: number;
+  autoReconnect: boolean;
+  confirmMultilinePaste: boolean;
+  copyOnSelect: boolean;
 }
 
 export interface AppInfo {
@@ -83,10 +90,68 @@ export interface AppInfo {
   logDir: string;
   vault: string | null;
   startupError: string | null;
+  restoreNotice: { failed: boolean; message: string } | null;
+  restorePending: boolean;
 }
 
 export interface CommandError {
-  code: "validation" | "not_found" | "conflict" | "vault" | "database" | "startup" | "internal";
+  code: "validation" | "not_found" | "conflict" | "vault" | "database" | "startup" | "invalid" | "gone" | "internal";
   message: string;
   field: string | null;
 }
+
+export interface KnownHost {
+  host: string;
+  port: number;
+  algorithm: string;
+  publicKey: string;
+  fingerprint: string;
+  createdAt: number;
+}
+
+export interface HistoryEntry {
+  id: number;
+  deviceId: string | null;
+  deviceName: string;
+  host: string;
+  port: number;
+  protocol: Protocol;
+  startedAt: number;
+  connectedAt: number | null;
+  endedAt: number | null;
+  outcome: "closed" | "dropped" | "auth_failed" | "failed" | null;
+  errorMessage: string | null;
+}
+
+export interface ImportSummary {
+  groups: number;
+  credentials: number;
+  devices: number;
+  skipped: number;
+  errors: string[];
+}
+
+export type SessionEvent =
+  | { type: "connecting" }
+  | { type: "connected" }
+  | {
+      type: "hostKey";
+      question: number;
+      host: string;
+      port: number;
+      algorithm: string;
+      fingerprint: string;
+    }
+  | {
+      type: "input";
+      question: number;
+      title: string;
+      instructions: string;
+      prompts: { label: string; echo: boolean }[];
+    }
+  | { type: "reconnecting"; attempt: number; delaySecs: number; reason: string }
+  | { type: "closed"; message: string; failed: boolean };
+
+export type SessionAnswer =
+  | { kind: "hostKey"; trust: boolean }
+  | { kind: "input"; values: string[] | null };

@@ -13,6 +13,7 @@ ynetconsole-db.workspace = true
 ynetconsole-vault.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+csv = "1"
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true

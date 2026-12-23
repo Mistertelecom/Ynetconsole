@@ -3,14 +3,17 @@
   import Copy from "@lucide/svelte/icons/copy";
   import CopyPlus from "@lucide/svelte/icons/copy-plus";
   import Pencil from "@lucide/svelte/icons/pencil";
+  import Play from "@lucide/svelte/icons/play";
   import Star from "@lucide/svelte/icons/star";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
 
   import { duplicate, removeDevice, toggleFavorite } from "../../actions";
+  import { api } from "../../api/client";
   import type { Device } from "../../api/types";
   import { groupPath } from "../../domain/tree";
   import { inventory } from "../../stores/inventory";
+  import { connect } from "../../stores/sessions";
   import { notify } from "../../stores/toasts";
   import { editDevice, selection } from "../../stores/ui";
 
@@ -34,7 +37,7 @@
 
   async function copy(text: string, what: string) {
     try {
-      await navigator.clipboard.writeText(text);
+      await api.copyText(text);
       notify(`${what} copiado`);
     } catch {
       notify("Não foi possível acessar a área de transferência", "error");
@@ -79,6 +82,9 @@
   </button>
 
   <div class="ml-auto flex flex-none gap-1.5">
+    <button type="button" class="btn btn-primary" onclick={() => connect(device)}>
+      <Play size={13} /> Conectar
+    </button>
     <button type="button" class="btn" onclick={() => editDevice(device)}>
       <Pencil size={13} /> Editar
     </button>
@@ -163,6 +169,10 @@
       {/if}
       {@render field("Terminal", device.terminalType, true)}
       {@render field("Charset", device.charset, true)}
+      {#if device.protocol === "ssh" && device.legacySsh}
+        <dt class="text-faint">Compatibilidade</dt>
+        <dd class="text-warn">Algoritmos SSH antigos permitidos</dd>
+      {/if}
     </dl>
 
     <p class="mt-5 text-[11.5px] text-faint tabular-nums">

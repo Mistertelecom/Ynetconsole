@@ -1,0 +1,21 @@
+[package]
+name = "ynetconsole-telnet"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+ynetconsole-core.workspace = true
+ynetconsole-transport.workspace = true
+tokio = { workspace = true, features = ["net", "io-util", "time"] }
+tracing.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["net", "io-util", "time", "rt-multi-thread", "macros"] }
+
+[lints]
+workspace = true

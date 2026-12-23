@@ -132,6 +132,7 @@ impl Manager {
             host_key_policy: source.host_key_policy,
             terminal_type: source.terminal_type,
             charset: source.charset,
+            legacy_ssh: source.legacy_ssh,
         };
         let copy_id = new_id();
         devices::insert(&mut tx, &copy_id, &input, secret.is_some(), now_ms()).await?;

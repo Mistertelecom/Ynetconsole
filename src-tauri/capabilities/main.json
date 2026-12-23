@@ -21,6 +21,27 @@
     "allow-credential-update",
     "allow-credential-delete",
     "allow-settings-get",
-    "allow-settings-save"
+    "allow-settings-save",
+    "clipboard-manager:allow-read-text",
+    "clipboard-manager:allow-write-text",
+    "opener:allow-open-url",
+    "opener:allow-default-urls",
+    "allow-session-open",
+    "allow-session-input",
+    "allow-session-resize",
+    "allow-session-ack",
+    "allow-session-answer",
+    "allow-session-close",
+    "allow-session-close-all",
+    "allow-known-hosts-list",
+    "allow-known-host-forget",
+    "allow-history-list",
+    "allow-history-clear",
+    "allow-data-export",
+    "allow-data-import",
+    "allow-data-backup",
+    "allow-data-restore",
+    "allow-data-restore-cancel",
+    "allow-app-restart"
   ]
 }

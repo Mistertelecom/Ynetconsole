@@ -45,6 +45,7 @@ fn device(name: &str) -> DeviceInput {
         host_key_policy: HostKeyPolicy::Ask,
         terminal_type: "xterm-256color".into(),
         charset: "utf-8".into(),
+        legacy_ssh: false,
     }
 }
 
@@ -341,6 +342,7 @@ async fn settings_have_defaults_and_are_validated() {
         default_username: "suporte".into(),
         default_connect_timeout_secs: 20,
         default_keepalive_secs: 0,
+        ..Settings::default()
     };
     manager.save_settings(changed.clone()).await.unwrap();
     assert_eq!(manager.settings().await.unwrap(), changed);

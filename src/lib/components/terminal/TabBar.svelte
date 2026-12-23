@@ -1,0 +1,78 @@
+<script lang="ts">
+  import X from "@lucide/svelte/icons/x";
+
+  import { STATE_LABELS } from "../../domain/terminal";
+  import { openMenu } from "../../stores/dialogs";
+  import {
+    activate,
+    activeTab,
+    closeOthers,
+    closeTab,
+    duplicateTab,
+    moveTab,
+    reconnect,
+    sessionOf,
+    tabs,
+    type Tab,
+  } from "../../stores/sessions";
+
+  let dragged: number | null = null;
+
+  const dot = { connected: "bg-ok", connecting: "bg-warn", reconnecting: "bg-warn", closed: "bg-faint" };
+
+  function menu(event: MouseEvent, tab: Tab) {
+    openMenu(event, [
+      { label: "Duplicar aba", run: () => duplicateTab(tab.key) },
+      { label: "Reconectar", run: () => reconnect(tab.key) },
+      { label: "Fechar as outras", run: () => void closeOthers(tab.key), separator: true },
+      { label: "Fechar", run: () => void closeTab(tab.key), danger: true },
+    ]);
+  }
+</script>
+
+<div class="flex h-9 flex-none items-stretch overflow-x-auto border-b border-line bg-rail" role="tablist" aria-label="Sessões">
+  {#each $tabs as tab (tab.key)}
+    {@const selected = tab.key === $activeTab}
+    <div
+      class="group flex max-w-56 min-w-32 flex-none items-center gap-2 border-r border-line pr-1 pl-3
+        {selected ? 'bg-bg text-ink' : 'text-dim hover:bg-surface'}"
+      role="presentation"
+      draggable="true"
+      ondragstart={() => (dragged = tab.key)}
+      ondragover={(e) => dragged !== null && e.preventDefault()}
+      ondrop={(e) => {
+        e.preventDefault();
+        if (dragged !== null) moveTab(dragged, tab.key);
+        dragged = null;
+      }}
+      ondragend={() => (dragged = null)}
+      oncontextmenu={(e) => menu(e, tab)}
+    >
+      <button
+        type="button"
+        role="tab"
+        aria-selected={selected}
+        class="flex h-full min-w-0 flex-1 items-center gap-2 text-left"
+        title="{tab.title} · {STATE_LABELS[tab.state]}"
+        onclick={() => {
+          activate(tab.key);
+          // Clicar na aba já ativa também devolve o teclado ao equipamento.
+          sessionOf(tab.key)?.focus();
+        }}
+        onauxclick={(e) => e.button === 1 && void closeTab(tab.key)}
+      >
+        <span class="h-2 w-2 flex-none rounded-full {tab.failed && tab.state === 'closed' ? 'bg-err' : dot[tab.state]}"></span>
+        <span class="min-w-0 flex-1 truncate {tab.unread ? 'font-semibold text-accent' : ''}">{tab.title}</span>
+        {#if tab.protocol === "telnet"}<span class="font-mono text-[10px] text-warn">TEL</span>{/if}
+      </button>
+      <button
+        type="button"
+        class="icon-btn !h-5 !w-5 {selected ? '' : 'invisible group-hover:visible'}"
+        aria-label="Fechar {tab.title}"
+        onclick={() => closeTab(tab.key)}
+      >
+        <X size={13} />
+      </button>
+    </div>
+  {/each}
+</div>

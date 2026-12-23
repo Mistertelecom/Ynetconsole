@@ -25,6 +25,9 @@
     {#if request.message}
       <p class="break-words text-dim">{request.message}</p>
     {/if}
+    {#if request.detail}
+      <pre class="selectable max-h-60 overflow-auto rounded border border-line bg-bg p-2 font-mono text-[12px]">{request.detail}</pre>
+    {/if}
     {#if request.input}
       <label class="block">
         <span class="mb-1 block text-dim">{request.input.label}</span>
@@ -41,7 +44,7 @@
       <button
         type="button"
         class="btn"
-        data-autofocus={request.danger ? true : undefined}
+        data-autofocus={request.danger || request.detail ? true : undefined}
         onclick={() => answer(request, null)}
       >
         Cancelar

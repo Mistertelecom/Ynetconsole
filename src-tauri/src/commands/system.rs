@@ -3,7 +3,7 @@ use tauri::State;
 use ynetconsole_core::Settings;
 
 use crate::error::CommandResult;
-use crate::state::AppState;
+use crate::state::{AppState, RestoreNotice};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -13,6 +13,8 @@ pub struct AppInfo {
     log_dir: String,
     vault: Option<&'static str>,
     startup_error: Option<String>,
+    restore_notice: Option<RestoreNotice>,
+    restore_pending: bool,
 }
 
 #[tauri::command]
@@ -23,6 +25,8 @@ pub fn app_info(state: State<'_, AppState>) -> AppInfo {
         log_dir: state.log_dir.display().to_string(),
         vault: state.manager().ok().map(|m| m.vault_description()),
         startup_error: state.startup_error().map(str::to_owned),
+        restore_notice: state.restore_notice.clone(),
+        restore_pending: ynetconsole_db::backup::has_pending(&state.database_path()),
     }
 }
 
