@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { cycle, isMultiline, isWebLink, lineCount, reorder } from "./terminal";
+import { cycle, formatDuration, isMultiline, isWebLink, lineCount, reorder } from "./terminal";
+
+describe("formatDuration", () => {
+  it("mostra horas só quando passa de uma", () => {
+    expect(formatDuration(247_000)).toBe("04:07");
+    expect(formatDuration(7_447_000)).toBe("2:04:07");
+  });
+});
 
 describe("colar no terminal", () => {
   it("pede confirmação quando algo seria executado", () => {

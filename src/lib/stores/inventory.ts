@@ -15,6 +15,7 @@ export const settings = writable<Settings>({
   autoReconnect: true,
   confirmMultilinePaste: true,
   copyOnSelect: false,
+  highlightOutput: true,
 });
 export const appInfo = writable<AppInfo | null>(null);
 export const loadState = writable<"loading" | "ready" | "error">("loading");

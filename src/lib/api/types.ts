@@ -82,6 +82,7 @@ export interface Settings {
   autoReconnect: boolean;
   confirmMultilinePaste: boolean;
   copyOnSelect: boolean;
+  highlightOutput: boolean;
 }
 
 export interface AppInfo {

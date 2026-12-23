@@ -11,30 +11,8 @@ import type { SessionAnswer, SessionEvent, Settings } from "../api/types";
 import { isMultiline, isWebLink, lineCount } from "../domain/terminal";
 import { askConfirm } from "../stores/dialogs";
 import { notify } from "../stores/toasts";
-
-const THEME = {
-  background: "#0f1216",
-  foreground: "#dbe0e8",
-  cursor: "#84b4d8",
-  cursorAccent: "#0f1216",
-  selectionBackground: "#2f4a63",
-  black: "#252b35",
-  red: "#e86b63",
-  green: "#45c486",
-  yellow: "#deae4b",
-  blue: "#5f9fe0",
-  magenta: "#b497d6",
-  cyan: "#56c2c9",
-  white: "#c8ced8",
-  brightBlack: "#6b7584",
-  brightRed: "#f58a82",
-  brightGreen: "#6fdca5",
-  brightYellow: "#f0c56f",
-  brightBlue: "#84b4d8",
-  brightMagenta: "#cbb3e8",
-  brightCyan: "#7fd9df",
-  brightWhite: "#ffffff",
-};
+import { Highlighter } from "./highlighter";
+import { THEME } from "./theme";
 
 /** Bloco máximo por chamada, abaixo do limite do backend. */
 const CHUNK = 256 * 1024;
@@ -49,6 +27,7 @@ export class TerminalSession {
   readonly term: Terminal;
   readonly search = new SearchAddon();
   private readonly fit = new FitAddon();
+  private readonly highlighter: Highlighter;
   private readonly encoder = new TextEncoder();
   private id: number | null = null;
   /** Ignora o que chega de uma conexão já substituída. */
@@ -70,6 +49,8 @@ export class TerminalSession {
       cursorBlink: true,
       fontFamily: '"JetBrains Mono", Consolas, monospace',
       fontSize: settings.terminalFontSize,
+      fontWeightBold: "700",
+      lineHeight: 1.15,
       scrollback: settings.scrollbackLines,
       theme: THEME,
     });
@@ -92,6 +73,7 @@ export class TerminalSession {
       if (this.settings.copyOnSelect && this.term.hasSelection()) void this.copy(false);
     });
     this.term.attachCustomKeyEventHandler((event) => this.onKey(event));
+    this.highlighter = new Highlighter(this.term, settings.highlightOutput);
   }
 
   async mount(element: HTMLElement) {
@@ -261,6 +243,7 @@ export class TerminalSession {
     this.settings = settings;
     this.term.options.fontSize = settings.terminalFontSize;
     this.term.options.scrollback = settings.scrollbackLines;
+    this.highlighter.setEnabled(settings.highlightOutput);
     this.refit();
   }
 
@@ -284,6 +267,7 @@ export class TerminalSession {
     this.disposed = true;
     this.release();
     this.element?.removeEventListener("paste", this.onPasteEvent, true);
+    this.highlighter.dispose();
     this.term.dispose();
   }
 }

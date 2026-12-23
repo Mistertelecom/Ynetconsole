@@ -3,6 +3,7 @@
 
   import { STATE_LABELS } from "../../domain/terminal";
   import { openMenu } from "../../stores/dialogs";
+  import { inventory } from "../../stores/inventory";
   import {
     activate,
     activeTab,
@@ -18,6 +19,11 @@
 
   let dragged: number | null = null;
 
+  // Cor do dispositivo, quando ele tem uma; senão a do protocolo.
+  const accentOf = (tab: Tab) =>
+    $inventory.devices.find((d) => d.id === tab.deviceId)?.color ??
+    (tab.protocol === "telnet" ? "var(--color-warn)" : "var(--color-ok)");
+
   const dot = { connected: "bg-ok", connecting: "bg-warn", reconnecting: "bg-warn", closed: "bg-faint" };
 
   function menu(event: MouseEvent, tab: Tab) {
@@ -30,12 +36,13 @@
   }
 </script>
 
-<div class="flex h-9 flex-none items-stretch overflow-x-auto border-b border-line bg-rail" role="tablist" aria-label="Sessões">
+<div class="flex h-10 flex-none items-stretch overflow-x-auto border-b border-line bg-rail" role="tablist" aria-label="Sessões">
   {#each $tabs as tab (tab.key)}
     {@const selected = tab.key === $activeTab}
     <div
-      class="group flex max-w-56 min-w-32 flex-none items-center gap-2 border-r border-line pr-1 pl-3
-        {selected ? 'bg-bg text-ink' : 'text-dim hover:bg-surface'}"
+      class="group flex max-w-56 min-w-36 flex-none items-center gap-2 border-t-2 border-r border-r-line pr-1 pl-3
+        {selected ? 'bg-panel text-ink' : 'border-t-transparent text-dim hover:bg-surface'}"
+      style:border-top-color={selected ? accentOf(tab) : undefined}
       role="presentation"
       draggable="true"
       ondragstart={() => (dragged = tab.key)}
@@ -61,7 +68,11 @@
         }}
         onauxclick={(e) => e.button === 1 && void closeTab(tab.key)}
       >
-        <span class="h-2 w-2 flex-none rounded-full {tab.failed && tab.state === 'closed' ? 'bg-err' : dot[tab.state]}"></span>
+        <span
+          class="h-2 w-2 flex-none rounded-full {tab.failed && tab.state === 'closed' ? 'bg-err' : dot[tab.state]}
+            {tab.state === 'connected' ? 'shadow-[0_0_6px_var(--color-ok)]' : ''}
+            {tab.state === 'connecting' || tab.state === 'reconnecting' ? 'animate-pulse' : ''}"
+        ></span>
         <span class="min-w-0 flex-1 truncate {tab.unread ? 'font-semibold text-accent' : ''}">{tab.title}</span>
         {#if tab.protocol === "telnet"}<span class="font-mono text-[10px] text-warn">TEL</span>{/if}
       </button>

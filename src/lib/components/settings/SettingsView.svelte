@@ -27,6 +27,7 @@
           autoReconnect: draft.autoReconnect,
           confirmMultilinePaste: draft.confirmMultilinePaste,
           copyOnSelect: draft.copyOnSelect,
+          highlightOutput: draft.highlightOutput,
         }),
       );
       Object.assign(draft, get(settings));
@@ -85,6 +86,9 @@
       </label>
       <label class="flex items-center gap-2">
         <input type="checkbox" bind:checked={draft.copyOnSelect} /> Copiar ao selecionar
+      </label>
+      <label class="flex items-center gap-2">
+        <input type="checkbox" bind:checked={draft.highlightOutput} /> Destacar IPs, interfaces e estados no terminal
       </label>
       <button type="submit" class="btn btn-primary self-start" disabled={!dirty}>Salvar ajustes</button>
     </form>

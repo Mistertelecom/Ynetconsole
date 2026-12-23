@@ -66,6 +66,9 @@
 **Terminal**
 
 - xterm.js with colors and Unicode, search, clickable links (`Ctrl`+click), resize forwarded to the device.
+- **Highlighting** of IPs, MACs, interfaces, link states and measures in output that arrives without
+  color. Only the display changes: copy, search and the device's own colors are untouched.
+- Session header with protocol, user and address, connected time and quick actions.
 - Multi-line paste asks first and shows the lines that will be sent.
 - Output is flow-controlled: the app stops reading the socket while the screen catches up, so a long
   `show` does not grow memory without limit or drop text.

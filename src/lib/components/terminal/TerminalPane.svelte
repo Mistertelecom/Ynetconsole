@@ -7,7 +7,9 @@
 
   import { STATE_LABELS } from "../../domain/terminal";
   import { openMenu } from "../../stores/dialogs";
-  import { closeSearch, closeTab, reconnect, sessionOf, type Tab } from "../../stores/sessions";
+  import { closeSearch, closeTab, openSearch, reconnect, sessionOf, type Tab } from "../../stores/sessions";
+  import { TERMINAL_BACKGROUND } from "../../terminal/theme";
+  import SessionHeader from "./SessionHeader.svelte";
 
   let { tab, active }: { tab: Tab; active: boolean } = $props();
 
@@ -78,13 +80,15 @@
 </script>
 
 <div class="absolute inset-0 flex flex-col {active ? '' : 'invisible'}" role="tabpanel" aria-label={tab.title}>
+  <SessionHeader {tab} {active} onsearch={() => (tab.searching ? searchInput?.select() : openSearch(tab.key))} />
+
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="min-h-0 flex-1 bg-[#0f1216] py-1 pl-2" oncontextmenu={menu}>
+  <div class="min-h-0 flex-1 pt-2 pb-1 pl-3" style:background={TERMINAL_BACKGROUND} oncontextmenu={menu}>
     <div bind:this={host} class="h-full w-full overflow-hidden"></div>
   </div>
 
   {#if tab.searching}
-    <div class="absolute top-2 right-5 z-20 flex items-center gap-1 rounded border border-edge bg-panel p-1 shadow-lg">
+    <div class="absolute top-11 right-5 z-20 flex items-center gap-1 rounded border border-edge bg-panel p-1 shadow-lg">
       <input
         bind:this={searchInput}
         bind:value={term}

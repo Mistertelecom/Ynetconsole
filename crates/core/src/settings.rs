@@ -16,6 +16,8 @@ pub struct Settings {
     /// Pede confirmação antes de colar mais de uma linha no terminal.
     pub confirm_multiline_paste: bool,
     pub copy_on_select: bool,
+    /// Colore IPs, interfaces e estados na saída que o equipamento manda sem cor.
+    pub highlight_output: bool,
 }
 
 impl Default for Settings {
@@ -29,6 +31,7 @@ impl Default for Settings {
             auto_reconnect: true,
             confirm_multiline_paste: true,
             copy_on_select: false,
+            highlight_output: true,
         }
     }
 }

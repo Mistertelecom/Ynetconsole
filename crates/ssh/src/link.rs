@@ -17,6 +17,8 @@ use crate::handler::{ClientHandler, LostReason};
 
 /// Quanto esperar o `russh` explicar uma queda ou aceitar um fechamento.
 const SETTLE: Duration = Duration::from_millis(1000);
+/// Tamanho máximo de um bloco de saída.
+const MAX_EVENT: usize = 32 * 1024;
 
 pub(crate) fn spawn(
     handle: Handle<ClientHandler>,
@@ -71,13 +73,17 @@ async fn read_task(
         match message {
             None => break,
             Some(ChannelMsg::Data { data } | ChannelMsg::ExtendedData { data, .. }) => {
-                // Cheio: espera aqui, sem ler mais do socket (contrapressão).
-                let sent = tokio::select! {
-                    sent = events.send(Event::Data(data.to_vec())) => sent,
-                    _ = &mut writer_gone => return shutdown(read, handle).await,
-                };
-                if sent.is_err() {
-                    return shutdown(read, handle).await;
+                // O `russh` pode entregar até 1 MiB de uma vez. Em pedaços, o
+                // controle de fluxo da sessão continua valendo.
+                for piece in data.chunks(MAX_EVENT) {
+                    // Cheio: espera aqui, sem ler mais do socket (contrapressão).
+                    let sent = tokio::select! {
+                        sent = events.send(Event::Data(piece.to_vec())) => sent,
+                        _ = &mut writer_gone => return shutdown(read, handle).await,
+                    };
+                    if sent.is_err() {
+                        return shutdown(read, handle).await;
+                    }
                 }
             }
             Some(ChannelMsg::ExitStatus { exit_status }) => ending.exit_status = Some(exit_status),

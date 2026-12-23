@@ -18,6 +18,8 @@ export interface Tab {
   failed: boolean;
   unread: boolean;
   searching: boolean;
+  /** Desde quando a conexão atual está no ar; `null` fora dela. */
+  connectedAt: number | null;
 }
 
 export type QuestionEvent = Extract<SessionEvent, { type: "hostKey" | "input" }>;
@@ -48,20 +50,21 @@ function onEvent(key: number, event: SessionEvent) {
       activate(key);
       return;
     case "connecting":
-      patch(key, { state: "connecting", message: "", failed: false });
+      patch(key, { state: "connecting", message: "", failed: false, connectedAt: null });
       break;
     case "connected":
-      patch(key, { state: "connected", message: "" });
+      patch(key, { state: "connected", message: "", connectedAt: Date.now() });
       break;
     case "reconnecting":
       patch(key, {
         state: "reconnecting",
+        connectedAt: null,
         message: `${event.reason}. Tentativa ${event.attempt} em ${event.delaySecs} s`,
         failed: true,
       });
       break;
     case "closed":
-      patch(key, { state: "closed", message: event.message, failed: event.failed });
+      patch(key, { state: "closed", message: event.message, failed: event.failed, connectedAt: null });
       break;
   }
   dropQuestions(key);
@@ -78,7 +81,7 @@ export function connect(device: Device) {
         if (tab && !tab.unread) patch(key, { unread: true });
       }
     },
-    search: () => patch(key, { searching: true }),
+    search: () => openSearch(key),
   });
   sessions.set(key, session);
   tabs.update((list) => [
@@ -93,6 +96,7 @@ export function connect(device: Device) {
       failed: false,
       unread: false,
       searching: false,
+      connectedAt: null,
     },
   ]);
   view.set("terminal");
@@ -183,6 +187,10 @@ export function moveTab(fromKey: number, toKey: number) {
       list.findIndex((t) => t.key === toKey),
     ),
   );
+}
+
+export function openSearch(key: number) {
+  patch(key, { searching: true });
 }
 
 export function stepTab(step: number) {
