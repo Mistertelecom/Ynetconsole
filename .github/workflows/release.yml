@@ -72,7 +72,7 @@ jobs:
         shell: bash
         run: |
           mkdir out
-          find target/release/bundle -type f \( -name '*-setup.exe' -o -name '*.deb' -o -name '*.AppImage' \) -exec cp {} out/ \;
+          find target/release/bundle -type f \( -name 'Ynetconsole_*-setup.exe' -o -name 'Ynetconsole_*.deb' -o -name 'Ynetconsole_*.AppImage' \) -exec cp {} out/ \;
           cd out
           for f in *; do sha256sum "$f" > "$f.sha256"; done
           ls -l
