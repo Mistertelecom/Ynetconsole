@@ -6,7 +6,8 @@
 
   import { deviceMenu, toggleFavorite } from "../../actions";
   import type { Device } from "../../api/types";
-  import { byName, filterDevices, groupPath, subtreeIds } from "../../domain/tree";
+  import { byName, compareText, filterDevices, groupPath, subtreeIds } from "../../domain/tree";
+  import { localeTag, t, type Key } from "../../i18n";
   import { openMenu } from "../../stores/dialogs";
   import { inventory } from "../../stores/inventory";
   import { connect } from "../../stores/sessions";
@@ -17,8 +18,6 @@
   type Column = "name" | "host" | "group" | "vendor";
   let sortBy = $state<Column>("name");
   let ascending = $state(true);
-
-  const collator = new Intl.Collator("pt-BR", { numeric: true, sensitivity: "base" });
 
   const inScope = $derived.by(() => {
     let devices = $inventory.devices;
@@ -31,6 +30,7 @@
   });
 
   const rows = $derived.by(() => {
+    void $localeTag;
     const value = (d: Device) =>
       sortBy === "host"
         ? `${d.host}:${d.port}`
@@ -40,7 +40,7 @@
             ? `${d.vendor} ${d.model}`
             : d.name;
     return filterDevices(inScope, $inventory.groups, $query).sort(
-      (a, b) => (ascending ? 1 : -1) * (collator.compare(value(a), value(b)) || byName(a, b)),
+      (a, b) => (ascending ? 1 : -1) * (compareText(value(a), value(b)) || byName(a, b)),
     );
   });
 
@@ -48,11 +48,11 @@
     groupId
       ? groupPath($inventory.groups, groupId).join(" / ")
       : $view === "favorites"
-        ? "Favoritos"
-        : "Todos os dispositivos",
+        ? $t("Favoritos")
+        : $t("Todos os dispositivos"),
   );
 
-  const columns: { id: Column; label: string; width: string }[] = [
+  const columns: { id: Column; label: Key; width: string }[] = [
     { id: "name", label: "Nome", width: "26%" },
     { id: "host", label: "Endereço", width: "24%" },
     { id: "group", label: "Grupo", width: "22%" },
@@ -70,31 +70,30 @@
 <header class="flex h-11 flex-none items-center gap-3 border-b border-line px-4">
   <h2 class="min-w-0 truncate text-sm font-semibold">{title}</h2>
   <span class="flex-none text-faint tabular-nums">
-    {$query ? `${rows.length} de ${inScope.length}` : inScope.length}
+    {$query ? $t("{shown} de {total}", { shown: rows.length, total: inScope.length }) : inScope.length}
   </span>
   <button type="button" class="btn ml-auto" onclick={() => newDevice(groupId)}>
-    <Plus size={14} /> Novo dispositivo
+    <Plus size={14} /> {$t("Novo dispositivo")}
   </button>
 </header>
 
 {#if rows.length === 0}
   <div class="m-auto flex max-w-sm flex-col items-center gap-3 p-6 text-center">
     {#if $query}
-      <p class="text-dim">Nada encontrado para “{$query}”.</p>
-      <button type="button" class="btn" onclick={() => query.set("")}>Limpar pesquisa</button>
+      <p class="text-dim">{$t("Nada encontrado para “{query}”.", { query: $query })}</p>
+      <button type="button" class="btn" onclick={() => query.set("")}>{$t("Limpar pesquisa")}</button>
     {:else if $view === "favorites"}
-      <p class="text-dim">Nenhum favorito {groupId ? "neste grupo" : "ainda"}.</p>
-      <p class="text-faint">Marque a estrela de um dispositivo para tê-lo sempre à mão.</p>
+      <p class="text-dim">{groupId ? $t("Nenhum favorito neste grupo.") : $t("Nenhum favorito ainda.")}</p>
+      <p class="text-faint">{$t("Marque a estrela de um dispositivo para tê-lo sempre à mão.")}</p>
     {:else}
       <p class="text-sm font-semibold">
-        {groupId ? "Grupo sem dispositivos" : "Cadastre o primeiro equipamento"}
+        {groupId ? $t("Grupo sem dispositivos") : $t("Cadastre o primeiro equipamento")}
       </p>
       <p class="text-faint">
-        Roteadores, OLTs, switches e servidores, por SSH ou Telnet. A senha vai para o cofre do
-        sistema, nunca para o banco.
+        {$t("Roteadores, OLTs, switches e servidores, por SSH ou Telnet. A senha vai para o cofre do sistema, nunca para o banco.")}
       </p>
       <button type="button" class="btn btn-primary" onclick={() => newDevice(groupId)}>
-        <Plus size={14} /> Novo dispositivo
+        <Plus size={14} /> {$t("Novo dispositivo")}
       </button>
     {/if}
   </div>
@@ -103,7 +102,7 @@
     <table class="w-full table-fixed border-collapse text-left">
       <thead class="sticky top-0 z-10 bg-bg text-[12px] text-dim">
         <tr class="border-b border-line">
-          <th class="w-9"><span class="sr-only">Favorito</span></th>
+          <th class="w-9"><span class="sr-only">{$t("Favorito")}</span></th>
           {#each columns as column (column.id)}
             <th
               class="px-2 py-1.5 font-medium"
@@ -111,14 +110,14 @@
               aria-sort={sortBy === column.id ? (ascending ? "ascending" : "descending") : "none"}
             >
               <button type="button" class="flex items-center gap-1 hover:text-ink" onclick={() => sort(column.id)}>
-                {column.label}
+                {$t(column.label)}
                 {#if sortBy === column.id}
                   {#if ascending}<ArrowUp size={12} />{:else}<ArrowDown size={12} />{/if}
                 {/if}
               </button>
             </th>
           {/each}
-          <th class="w-[76px] px-2 py-1.5 font-medium">Protocolo</th>
+          <th class="w-[76px] px-2 py-1.5 font-medium">{$t("Protocolo")}</th>
         </tr>
       </thead>
       <tbody>
@@ -135,7 +134,7 @@
               <button
                 type="button"
                 class="icon-btn !h-6 !w-6"
-                aria-label={device.favorite ? "Remover dos favoritos" : "Adicionar aos favoritos"}
+                aria-label={device.favorite ? $t("Remover dos favoritos") : $t("Adicionar aos favoritos")}
                 aria-pressed={device.favorite}
                 onclick={(e) => {
                   e.stopPropagation();

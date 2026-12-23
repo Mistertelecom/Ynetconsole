@@ -7,6 +7,7 @@
   import type { Device } from "../../api/types";
   import { createDraft, DEFAULT_PORTS, toInput } from "../../domain/draft";
   import { byName, groupPath } from "../../domain/tree";
+  import { t, type Key } from "../../i18n";
   import { askConfirm } from "../../stores/dialogs";
   import { inventory, refresh, settings } from "../../stores/inventory";
   import { notify } from "../../stores/toasts";
@@ -32,7 +33,7 @@
   let saving = $state(false);
   let content: HTMLElement | undefined = $state();
 
-  const colors = [
+  const colors: { value: string; label: Key }[] = [
     { value: "", label: "Sem cor" },
     { value: "#84b4d8", label: "Azul" },
     { value: "#45c486", label: "Verde" },
@@ -64,9 +65,9 @@
   async function close() {
     if (JSON.stringify(draft) !== JSON.stringify(initial)) {
       const discard = await askConfirm({
-        title: "Descartar alterações?",
-        message: "O que você preencheu neste formulário não foi salvo.",
-        confirmLabel: "Descartar",
+        title: $t("Descartar alterações?"),
+        message: $t("O que você preencheu neste formulário não foi salvo."),
+        confirmLabel: $t("Descartar"),
         danger: true,
       });
       if (!discard) return;
@@ -87,7 +88,7 @@
       await refresh();
       selection.set({ kind: "device", id: saved.id });
       deviceEditor.set(null);
-      notify(device ? "Alterações salvas" : "Dispositivo cadastrado");
+      notify(device ? $t("Alterações salvas") : $t("Dispositivo cadastrado"));
     } catch (error) {
       const { message, field } = asCommandError(error);
       if (field) errors = { [field]: message };
@@ -105,17 +106,17 @@
   }
 </script>
 
-<Dialog title={device ? `Editar ${device.name}` : "Novo dispositivo"} drawer onclose={close} onsubmit={save}>
+<Dialog title={device ? $t("Editar {name}", { name: device.name }) : $t("Novo dispositivo")} drawer onclose={close} onsubmit={save}>
   <div bind:this={content} class="flex flex-col gap-3">
-    <h3 class="section-title">Conexão</h3>
-    <Field label="Nome" error={errors.name}>
+    <h3 class="section-title">{$t("Conexão")}</h3>
+    <Field label={$t("Nome")} error={errors.name}>
       {#snippet children(invalid)}
         <input class="input" data-autofocus bind:value={draft.name} aria-invalid={invalid} maxlength="100" autocomplete="off" />
       {/snippet}
     </Field>
 
     <div>
-      <span class="mb-1 block text-dim" id="protocol-label">Protocolo</span>
+      <span class="mb-1 block text-dim" id="protocol-label">{$t("Protocolo")}</span>
       <div class="flex w-48 rounded border border-edge p-0.5" role="group" aria-labelledby="protocol-label">
         {#each ["ssh", "telnet"] as const as protocol (protocol)}
           <button
@@ -135,29 +136,29 @@
       <div class="flex gap-2 rounded border border-warn/40 bg-warn/10 p-2.5" role="alert">
         <TriangleAlert size={15} class="mt-px flex-none text-warn" />
         <p class="text-[12px]">
-          <strong class="font-semibold text-warn">Telnet não é criptografado:</strong>
-          usuário e senha passam em texto puro pela rede.
+          <strong class="font-semibold text-warn">{$t("Telnet não é criptografado:")}</strong>
+          {$t("usuário e senha passam em texto puro pela rede.")}
         </p>
       </div>
     {/if}
 
     <div class="grid grid-cols-[minmax(0,1fr)_96px] gap-2">
-      <Field label="IP ou hostname" error={errors.host}>
+      <Field label={$t("IP ou hostname")} error={errors.host}>
         {#snippet children(invalid)}
           <input class="input font-mono" bind:value={draft.host} aria-invalid={invalid} spellcheck="false" autocomplete="off" />
         {/snippet}
       </Field>
-      <Field label="Porta" error={errors.port}>
+      <Field label={$t("Porta")} error={errors.port}>
         {#snippet children(invalid)}
           <input class="input font-mono" type="number" min="1" max="65535" bind:value={draft.port} aria-invalid={invalid} />
         {/snippet}
       </Field>
     </div>
 
-    <Field label="Grupo" error={errors.groupId}>
+    <Field label={$t("Grupo")} error={errors.groupId}>
       {#snippet children(invalid)}
         <select class="input" bind:value={draft.groupId} aria-invalid={invalid}>
-          <option value="">Sem grupo</option>
+          <option value="">{$t("Sem grupo")}</option>
           {#each groupOptions as option (option.id)}
             <option value={option.id}>{option.name}</option>
           {/each}
@@ -165,11 +166,11 @@
       {/snippet}
     </Field>
 
-    <h3 class="section-title mt-2 border-t border-line pt-3">Acesso</h3>
-    <Field label="Credencial" error={errors.credentialId}>
+    <h3 class="section-title mt-2 border-t border-line pt-3">{$t("Acesso")}</h3>
+    <Field label={$t("Credencial")} error={errors.credentialId}>
       {#snippet children(invalid)}
         <select class="input" bind:value={draft.credentialId} aria-invalid={invalid}>
-          <option value="">Própria deste dispositivo</option>
+          <option value="">{$t("Própria deste dispositivo")}</option>
           {#each $inventory.credentials as option (option.id)}
             <option value={option.id} disabled={telnet && option.authMethod === "private_key"}>
               {option.name} ({option.username})
@@ -181,23 +182,23 @@
 
     {#if credential}
       <p class="rounded border border-line bg-surface px-2.5 py-2 text-dim">
-        Usuário <span class="font-mono text-ink">{credential.username}</span>, por
-        {credential.authMethod === "private_key" ? "chave privada" : "senha"}. Para mudar, edite a
-        credencial.
+        {$t("Usuário")} <span class="font-mono text-ink">{credential.username}</span>{credential.authMethod === "private_key"
+          ? $t(", por chave privada. Para mudar, edite a credencial.")
+          : $t(", por senha. Para mudar, edite a credencial.")}
       </p>
     {:else}
       <div class="grid gap-2 {telnet ? '' : 'grid-cols-2'}">
-        <Field label="Usuário" error={errors.username}>
+        <Field label={$t("Usuário")} error={errors.username}>
           {#snippet children(invalid)}
             <input class="input font-mono" bind:value={draft.username} aria-invalid={invalid} spellcheck="false" autocomplete="off" />
           {/snippet}
         </Field>
         {#if !telnet}
-          <Field label="Autenticação" error={errors.authMethod}>
+          <Field label={$t("Autenticação")} error={errors.authMethod}>
             {#snippet children(invalid)}
               <select class="input" bind:value={draft.authMethod} aria-invalid={invalid} onchange={() => (draft.clearPassword = false)}>
-                <option value="password">Senha</option>
-                <option value="private_key">Chave privada SSH</option>
+                <option value="password">{$t("Senha")}</option>
+                <option value="private_key">{$t("Chave privada SSH")}</option>
               </select>
             {/snippet}
           </Field>
@@ -213,14 +214,14 @@
       />
     {/if}
 
-    <h3 class="section-title mt-2 border-t border-line pt-3">Identificação</h3>
+    <h3 class="section-title mt-2 border-t border-line pt-3">{$t("Identificação")}</h3>
     <div class="grid grid-cols-2 gap-2">
-      <Field label="Fabricante" error={errors.vendor}>
+      <Field label={$t("Fabricante")} error={errors.vendor}>
         {#snippet children(invalid)}
           <input class="input" bind:value={draft.vendor} list="vendor-list" aria-invalid={invalid} autocomplete="off" />
         {/snippet}
       </Field>
-      <Field label="Modelo" error={errors.model}>
+      <Field label={$t("Modelo")} error={errors.model}>
         {#snippet children(invalid)}
           <input class="input" bind:value={draft.model} aria-invalid={invalid} autocomplete="off" />
         {/snippet}
@@ -230,22 +231,22 @@
       {#each vendors as vendor (vendor)}<option value={vendor}></option>{/each}
     </datalist>
 
-    <Field label="Tags" error={errors.tags} hint="Separadas por vírgula. Ex.: borda, gpon, pop-norte">
+    <Field label={$t("Tags")} error={errors.tags} hint={$t("Separadas por vírgula. Ex.: borda, gpon, pop-norte")}>
       {#snippet children(invalid)}
         <input class="input" bind:value={draft.tags} aria-invalid={invalid} autocomplete="off" />
       {/snippet}
     </Field>
 
     <div>
-      <span class="mb-1 block text-dim" id="color-label">Cor de identificação</span>
+      <span class="mb-1 block text-dim" id="color-label">{$t("Cor de identificação")}</span>
       <div class="flex gap-1.5" role="radiogroup" aria-labelledby="color-label">
         {#each colors as color (color.value)}
           <button
             type="button"
             role="radio"
             aria-checked={draft.color === color.value}
-            aria-label={color.label}
-            title={color.label}
+            aria-label={$t(color.label)}
+            title={$t(color.label)}
             class="h-5 w-5 rounded-full border
               {draft.color === color.value ? 'outline-2 outline-offset-2 outline-ink' : ''}
               {color.value ? 'border-transparent' : 'border-dashed border-faint'}"
@@ -256,45 +257,44 @@
       </div>
     </div>
 
-    <Field label="Descrição" error={errors.description}>
+    <Field label={$t("Descrição")} error={errors.description}>
       {#snippet children(invalid)}
         <textarea class="input" rows="3" maxlength="2000" bind:value={draft.description} aria-invalid={invalid}></textarea>
       {/snippet}
     </Field>
 
     <details class="mt-2 border-t border-line pt-3">
-      <summary class="section-title cursor-default">Avançado</summary>
+      <summary class="section-title cursor-default">{$t("Avançado")}</summary>
       <div class="mt-3 grid grid-cols-2 gap-x-2 gap-y-3">
-        <Field label="Timeout de conexão (s)" error={errors.connectTimeoutSecs}>
+        <Field label={$t("Timeout de conexão (s)")} error={errors.connectTimeoutSecs}>
           {#snippet children(invalid)}
             <input class="input" type="number" min="1" max="600" bind:value={draft.connectTimeoutSecs} aria-invalid={invalid} />
           {/snippet}
         </Field>
-        <Field label="Keepalive (s, 0 desliga)" error={errors.keepaliveSecs}>
+        <Field label={$t("Keepalive (s, 0 desliga)")} error={errors.keepaliveSecs}>
           {#snippet children(invalid)}
             <input class="input" type="number" min="0" max="3600" bind:value={draft.keepaliveSecs} aria-invalid={invalid} />
           {/snippet}
         </Field>
         {#if !telnet}
-          <Field label="Chave do servidor (fingerprint)" class="col-span-2">
+          <Field label={$t("Chave do servidor (fingerprint)")} class="col-span-2">
             {#snippet children()}
               <select class="input" bind:value={draft.hostKeyPolicy}>
-                <option value="ask">Perguntar na primeira conexão, bloquear se mudar</option>
-                <option value="strict">Somente chaves já registradas</option>
+                <option value="ask">{$t("Perguntar na primeira conexão, bloquear se mudar")}</option>
+                <option value="strict">{$t("Somente chaves já registradas")}</option>
               </select>
             {/snippet}
           </Field>
           <div class="col-span-2">
             <label class="flex items-center gap-2">
-              <input type="checkbox" bind:checked={draft.legacySsh} /> Permitir algoritmos SSH antigos
+              <input type="checkbox" bind:checked={draft.legacySsh} /> {$t("Permitir algoritmos SSH antigos")}
             </label>
             <p class="mt-1 text-[11.5px] text-faint">
-              Para equipamentos que só falam SHA-1, CBC ou DH group1. Enfraquece a segurança desta
-              conexão: ligue só onde precisar.
+              {$t("Para equipamentos que só falam SHA-1, CBC ou DH group1. Enfraquece a segurança desta conexão: ligue só onde precisar.")}
             </p>
           </div>
         {/if}
-        <Field label="Tipo de terminal" error={errors.terminalType}>
+        <Field label={$t("Tipo de terminal")} error={errors.terminalType}>
           {#snippet children()}
             <select class="input" bind:value={draft.terminalType}>
               {#each ["xterm-256color", "xterm", "vt100", "vt220", "ansi"] as type (type)}
@@ -303,7 +303,7 @@
             </select>
           {/snippet}
         </Field>
-        <Field label="Charset" error={errors.charset}>
+        <Field label={$t("Charset")} error={errors.charset}>
           {#snippet children()}
             <select class="input" bind:value={draft.charset}>
               <option value="utf-8">UTF-8</option>
@@ -320,9 +320,9 @@
     {#if failure}
       <p class="mr-auto self-center text-err" role="alert">{failure}</p>
     {/if}
-    <button type="button" class="btn" onclick={close}>Cancelar</button>
+    <button type="button" class="btn" onclick={close}>{$t("Cancelar")}</button>
     <button type="submit" class="btn btn-primary" disabled={saving}>
-      {saving ? "Salvando…" : device ? "Salvar" : "Cadastrar"}
+      {saving ? $t("Salvando…") : device ? $t("Salvar") : $t("Cadastrar")}
     </button>
   {/snippet}
 </Dialog>

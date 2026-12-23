@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use ynetconsole_core::{CoreError, Group, MAX_GROUP_DEPTH, validate_group_name};
+use ynetconsole_core::{CoreError, Group, MAX_GROUP_DEPTH, pick, tr, validate_group_name};
 use ynetconsole_db::{devices, groups};
 
 use crate::{Manager, Result, new_id, now_ms};
@@ -40,8 +40,9 @@ fn height(all: &[Group], id: &str) -> usize {
 }
 
 fn too_deep() -> CoreError {
-    CoreError::Conflict(format!(
-        "A árvore aceita no máximo {MAX_GROUP_DEPTH} níveis de grupos"
+    CoreError::Conflict(tr!(
+        "A árvore aceita no máximo {MAX_GROUP_DEPTH} níveis de grupos",
+        "The tree accepts at most {MAX_GROUP_DEPTH} levels of groups"
     ))
 }
 
@@ -90,7 +91,11 @@ impl Manager {
             let Some(current) = ancestor else { break };
             if current == id {
                 return Err(CoreError::Conflict(
-                    "Um grupo não pode ficar dentro dele mesmo".into(),
+                    pick(
+                        "Um grupo não pode ficar dentro dele mesmo",
+                        "A group cannot be placed inside itself",
+                    )
+                    .into(),
                 )
                 .into());
             }

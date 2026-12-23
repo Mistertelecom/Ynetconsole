@@ -8,7 +8,7 @@ use std::sync::Arc;
 use russh::client::{Handle, KeyboardInteractiveAuthResponse};
 use russh::keys::{HashAlg, PrivateKey, PrivateKeyWithHashAlg};
 use russh::{MethodKind, MethodSet};
-use ynetconsole_core::Secret;
+use ynetconsole_core::{Secret, pick, tr};
 use ynetconsole_transport::{Asker, Auth, ConnectError, ConnectParams, Prompt};
 
 use crate::ask;
@@ -47,7 +47,11 @@ pub(crate) struct AuthContext<'a> {
 }
 
 fn title(params: &ConnectParams) -> String {
-    format!("Autenticação em {}", params.host)
+    auth_title(&params.host)
+}
+
+fn auth_title(host: &str) -> String {
+    tr!("Autenticação em {host}", "Authentication on {host}")
 }
 
 fn prompt(label: &str, echo: bool) -> Prompt {
@@ -75,10 +79,10 @@ pub(crate) async fn authenticate(
             let mut password = saved.clone();
             let mut prompts = Vec::new();
             if user.is_empty() {
-                prompts.push(prompt("Usuário", true));
+                prompts.push(prompt(pick("Usuário", "Username"), true));
             }
             if password.is_none() {
-                prompts.push(prompt("Senha", false));
+                prompts.push(prompt(pick("Senha", "Password"), false));
             }
             if !prompts.is_empty() {
                 let mut answers = ask::input(asker, clock, title(params), String::new(), prompts)
@@ -107,7 +111,7 @@ pub(crate) async fn authenticate(
                     clock,
                     title(params),
                     String::new(),
-                    vec![prompt("Usuário", true)],
+                    vec![prompt(pick("Usuário", "Username"), true)],
                 )
                 .await?;
                 user = answers
@@ -125,8 +129,12 @@ pub(crate) async fn authenticate(
                         asker,
                         clock,
                         title(params),
-                        "A chave privada está protegida por frase secreta.".to_owned(),
-                        vec![prompt("Frase secreta", false)],
+                        pick(
+                            "A chave privada está protegida por frase secreta.",
+                            "The private key is protected by a passphrase.",
+                        )
+                        .to_owned(),
+                        vec![prompt(pick("Frase secreta", "Passphrase"), false)],
                     )
                     .await?;
                     let passphrase = answers.into_iter().next();
@@ -134,7 +142,9 @@ pub(crate) async fn authenticate(
                         Loaded::Key(key) => key,
                         // Frase vazia: o arquivo continua pedindo uma.
                         Loaded::NeedsPassphrase(_) => {
-                            return Err(ConnectError::KeyFile("frase secreta incorreta".into()));
+                            return Err(ConnectError::KeyFile(
+                                pick("frase secreta incorreta", "incorrect passphrase").into(),
+                            ));
                         }
                     }
                 }
@@ -143,7 +153,11 @@ pub(crate) async fn authenticate(
         }
         // `prepare` sempre acompanha o tipo de `auth`.
         (Auth::PrivateKey { .. }, PreparedAuth::Password) => Err(ConnectError::Protocol(
-            "estado de autenticação inconsistente".into(),
+            pick(
+                "estado de autenticação inconsistente",
+                "inconsistent authentication state",
+            )
+            .into(),
         )),
     }
 }
@@ -243,7 +257,7 @@ async fn keyboard_interactive(
                     })
                     .collect();
                 let title = if name.trim().is_empty() {
-                    format!("Autenticação em {}", parts.host)
+                    auth_title(parts.host)
                 } else {
                     name
                 };
@@ -298,7 +312,11 @@ async fn rsa_hash(
         // O servidor só anuncia ssh-rsa (SHA-1).
         Some(None) if legacy => Ok(None),
         Some(None) => Err(ConnectError::Protocol(
-            "o equipamento só aceita chaves RSA com SHA-1; ative os algoritmos legados".into(),
+            pick(
+                "o equipamento só aceita chaves RSA com SHA-1; ative os algoritmos legados",
+                "the device only accepts RSA keys with SHA-1; enable the legacy algorithms",
+            )
+            .into(),
         )),
         // Não anunciou nada (servidor antigo): SHA-1 só no modo legado.
         None if legacy => Ok(None),

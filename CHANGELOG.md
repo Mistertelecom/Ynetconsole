@@ -3,6 +3,20 @@
 Cada versão traz os mesmos pontos em português e inglês.
 Every version carries the same points in Portuguese and English.
 
+## 0.3.0
+
+### Português
+
+**Novo**
+- Interface e mensagens em português e inglês. Por padrão segue o idioma do sistema; dá para escolher
+  em Ajustes. O instalador do Windows também tem os dois idiomas.
+
+### English
+
+**New**
+- Interface and messages in English and Portuguese. It follows the system language by default and can
+  be chosen in Settings. The Windows installer comes in both languages too.
+
 ## 0.2.0
 
 ### Português

@@ -3,7 +3,9 @@ use std::sync::Arc;
 
 use tauri::{AppHandle, Manager as _};
 use tracing_appender::non_blocking::WorkerGuard;
-use ynetconsole_db::{Database, backup};
+use ynetconsole_core::{Language, pick, set_language, tr};
+use ynetconsole_db::Database;
+use ynetconsole_db::backup::{self, BackupError};
 use ynetconsole_manager::Manager;
 use ynetconsole_session::Sessions;
 use ynetconsole_vault::OsVault;
@@ -42,16 +44,30 @@ impl AppState {
         let log_dir = data_dir.join("logs");
         let log_guard = logging::init(&log_dir);
         tracing::info!(version = env!("CARGO_PKG_VERSION"), "iniciando");
+        // Até o banco abrir, vale o idioma do sistema.
+        set_language(Language::Auto, &system_language());
 
-        let mut restore_notice = None;
+        let mut restored = Ok(false);
         let services = std::fs::create_dir_all(&data_dir)
-            .map_err(|e| format!("Não foi possível criar a pasta de dados: {e}"))
+            .map_err(|e| {
+                tr!(
+                    "Não foi possível criar a pasta de dados: {e}",
+                    "Could not create the data folder: {e}"
+                )
+            })
             .and_then(|()| {
                 tauri::async_runtime::block_on(async {
-                    restore_notice = apply_restore(&database_path(&data_dir)).await;
-                    open_services(&data_dir).await
+                    restored = backup::apply_pending_restore(&database_path(&data_dir)).await;
+                    let services = open_services(&data_dir).await?;
+                    match services.manager.settings().await {
+                        Ok(settings) => set_language(settings.language, &system_language()),
+                        Err(error) => tracing::warn!(%error, "ajustes não foram lidos"),
+                    }
+                    Ok(services)
                 })
             });
+        // Depois do idioma escolhido, para o aviso sair nele.
+        let restore_notice = restore_notice(restored);
         if let Err(error) = &services {
             tracing::error!(%error, "falha na inicialização");
         }
@@ -101,16 +117,24 @@ fn database_path(data_dir: &Path) -> PathBuf {
     data_dir.join("ynetconsole.db")
 }
 
-/// Aplica a restauração pendente. Se falhar, o banco atual continua lá: melhor
-/// abrir com ele, dizendo o que houve, do que não abrir.
-async fn apply_restore(path: &Path) -> Option<RestoreNotice> {
-    match backup::apply_pending_restore(path).await {
+/// Idioma do sistema operacional; vazio se não der para saber.
+pub fn system_language() -> String {
+    sys_locale::get_locale().unwrap_or_default()
+}
+
+/// O que dizer sobre a restauração pendente. Se ela falhou, o banco atual
+/// continua lá: melhor abrir com ele, dizendo o que houve, do que não abrir.
+fn restore_notice(restored: Result<bool, BackupError>) -> Option<RestoreNotice> {
+    match restored {
         Ok(true) => {
             tracing::info!("backup restaurado");
             Some(RestoreNotice {
                 failed: false,
-                message: "Backup restaurado. O banco anterior foi guardado na pasta de dados"
-                    .into(),
+                message: pick(
+                    "Backup restaurado. O banco anterior foi guardado na pasta de dados",
+                    "Backup restored. The previous database was kept in the data folder",
+                )
+                .into(),
             })
         }
         Ok(false) => None,
@@ -118,7 +142,10 @@ async fn apply_restore(path: &Path) -> Option<RestoreNotice> {
             tracing::error!(%error, "a restauração pendente falhou");
             Some(RestoreNotice {
                 failed: true,
-                message: format!("O backup não foi restaurado: {error}"),
+                message: tr!(
+                    "O backup não foi restaurado: {error}",
+                    "The backup was not restored: {error}"
+                ),
             })
         }
     }
@@ -126,9 +153,12 @@ async fn apply_restore(path: &Path) -> Option<RestoreNotice> {
 
 async fn open_services(data_dir: &Path) -> Result<Services, String> {
     let path = database_path(data_dir);
-    let database = Database::open(&path)
-        .await
-        .map_err(|e| format!("Não foi possível abrir o banco de dados: {e}"))?;
+    let database = Database::open(&path).await.map_err(|e| {
+        tr!(
+            "Não foi possível abrir o banco de dados: {e}",
+            "Could not open the database: {e}"
+        )
+    })?;
     let vault = OsVault::new().map_err(|e| e.to_string())?;
     let manager = Arc::new(Manager::new(database, Arc::new(vault)));
     let sessions = Sessions::new(Arc::clone(&manager));

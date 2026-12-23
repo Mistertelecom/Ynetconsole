@@ -15,6 +15,7 @@ use std::time::Duration;
 
 use tokio::net::{TcpStream, lookup_host};
 use tokio::time::timeout;
+use ynetconsole_core::{pick, tr};
 use ynetconsole_transport::{Asker, Auth, ConnectError, ConnectParams, Link};
 
 use crate::autologin::AutoLogin;
@@ -29,7 +30,11 @@ pub async fn connect(params: ConnectParams, _asker: Asker) -> Result<Link, Conne
     let login = match &params.auth {
         Auth::PrivateKey { .. } => {
             return Err(ConnectError::Protocol(
-                "Telnet não aceita chave privada; use senha ou SSH".into(),
+                pick(
+                    "Telnet não aceita chave privada; use senha ou SSH",
+                    "Telnet does not accept a private key; use a password or SSH",
+                )
+                .into(),
             ));
         }
         Auth::Password(Some(password)) => Some(AutoLogin::new(&params.username, password.clone())),
@@ -50,7 +55,11 @@ async fn open(params: &ConnectParams) -> Result<TcpStream, ConnectError> {
     let addrs: Vec<SocketAddr> = lookup_host((params.host.as_str(), params.port))
         .await
         .map_err(|_| {
-            ConnectError::Unreachable(format!("não foi possível resolver {}", params.host))
+            ConnectError::Unreachable(tr!(
+                "não foi possível resolver {host}",
+                "could not resolve {host}",
+                host = params.host
+            ))
         })?
         .collect();
     let mut last_error: Option<io::Error> = None;
@@ -62,7 +71,11 @@ async fn open(params: &ConnectParams) -> Result<TcpStream, ConnectError> {
     }
     Err(ConnectError::Unreachable(match last_error {
         Some(e) => describe_io(&e),
-        None => format!("nenhum endereço para {}", params.host),
+        None => tr!(
+            "nenhum endereço para {host}",
+            "no address for {host}",
+            host = params.host
+        ),
     }))
 }
 

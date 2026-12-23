@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{Result, validate};
+use crate::{Language, Result, pick, validate};
 
 /// Preferências do aplicativo e valores que preenchem um dispositivo novo.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -18,6 +18,8 @@ pub struct Settings {
     pub copy_on_select: bool,
     /// Colore IPs, interfaces e estados na saída que o equipamento manda sem cor.
     pub highlight_output: bool,
+    /// Idioma da interface e das mensagens.
+    pub language: Language,
 }
 
 impl Default for Settings {
@@ -32,6 +34,7 @@ impl Default for Settings {
             confirm_multiline_paste: true,
             copy_on_select: false,
             highlight_output: true,
+            language: Language::Auto,
         }
     }
 }
@@ -40,34 +43,34 @@ impl Settings {
     pub fn validated(mut self) -> Result<Self> {
         self.default_username = validate::line(
             "defaultUsername",
-            "Usuário padrão",
+            pick("Usuário padrão", "Default username"),
             &self.default_username,
             128,
         )?;
         validate::range(
             "defaultConnectTimeoutSecs",
-            "Timeout padrão (s)",
+            pick("Timeout padrão (s)", "Default timeout (s)"),
             self.default_connect_timeout_secs,
             1,
             600,
         )?;
         validate::range(
             "defaultKeepaliveSecs",
-            "Keepalive padrão (s)",
+            pick("Keepalive padrão (s)", "Default keepalive (s)"),
             self.default_keepalive_secs,
             0,
             3600,
         )?;
         validate::range(
             "terminalFontSize",
-            "Tamanho da fonte",
+            pick("Tamanho da fonte", "Font size"),
             self.terminal_font_size,
             8,
             32,
         )?;
         validate::range(
             "scrollbackLines",
-            "Linhas de histórico",
+            pick("Linhas de histórico", "Scrollback lines"),
             self.scrollback_lines,
             100,
             100_000,

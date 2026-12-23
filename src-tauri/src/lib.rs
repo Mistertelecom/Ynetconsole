@@ -62,7 +62,10 @@ pub fn run() {
         rfd::MessageDialog::new()
             .set_level(rfd::MessageLevel::Error)
             .set_title("Ynetconsole")
-            .set_description(format!("O Ynetconsole não conseguiu iniciar.\n\n{error}"))
+            .set_description(ynetconsole_core::tr!(
+                "O Ynetconsole não conseguiu iniciar.\n\n{error}",
+                "Ynetconsole could not start.\n\n{error}"
+            ))
             .show();
         std::process::exit(1);
     }

@@ -2,7 +2,7 @@
 
 use std::net::IpAddr;
 
-use crate::{CoreError, Result, Secret};
+use crate::{CoreError, Result, Secret, pick, tr};
 
 /// O cofre do Windows guarda até 2 560 bytes (UTF-16) por item.
 pub const MAX_SECRET_CHARS: usize = 1024;
@@ -13,13 +13,19 @@ pub fn line(field: &'static str, label: &str, value: &str, max: usize) -> Result
     if value.chars().count() > max {
         return Err(CoreError::validation(
             field,
-            format!("{label}: no máximo {max} caracteres"),
+            tr!(
+                "{label}: no máximo {max} caracteres",
+                "{label}: at most {max} characters"
+            ),
         ));
     }
     if value.chars().any(char::is_control) {
         return Err(CoreError::validation(
             field,
-            format!("{label} não pode conter caracteres de controle"),
+            tr!(
+                "{label} não pode conter caracteres de controle",
+                "{label} cannot contain control characters"
+            ),
         ));
     }
     Ok(value.to_owned())
@@ -30,7 +36,7 @@ pub fn required_line(field: &'static str, label: &str, value: &str, max: usize) 
     if value.is_empty() {
         return Err(CoreError::validation(
             field,
-            format!("Preencha o campo {label}"),
+            tr!("Preencha o campo {label}", "Fill in the {label} field"),
         ));
     }
     Ok(value)
@@ -39,9 +45,20 @@ pub fn required_line(field: &'static str, label: &str, value: &str, max: usize) 
 /// Aceita IPv4, IPv6 (com ou sem colchetes e zona) e hostname (RFC 1123, `_` tolerado).
 pub fn host(value: &str) -> Result<String> {
     let value = value.trim();
-    let invalid = || CoreError::validation("host", "Endereço inválido: use um IP ou um hostname");
+    let invalid = || {
+        CoreError::validation(
+            "host",
+            pick(
+                "Endereço inválido: use um IP ou um hostname",
+                "Invalid address: use an IP or a hostname",
+            ),
+        )
+    };
     if value.is_empty() {
-        return Err(CoreError::validation("host", "Informe o IP ou hostname"));
+        return Err(CoreError::validation(
+            "host",
+            pick("Informe o IP ou hostname", "Enter the IP or hostname"),
+        ));
     }
     let bare = value
         .strip_prefix('[')
@@ -82,7 +99,15 @@ pub fn port(value: u32) -> Result<u16> {
     u16::try_from(value)
         .ok()
         .filter(|p| *p != 0)
-        .ok_or_else(|| CoreError::validation("port", "Porta deve ficar entre 1 e 65535"))
+        .ok_or_else(|| {
+            CoreError::validation(
+                "port",
+                pick(
+                    "Porta deve ficar entre 1 e 65535",
+                    "Port must be between 1 and 65535",
+                ),
+            )
+        })
 }
 
 pub fn range(field: &'static str, label: &str, value: u32, min: u32, max: u32) -> Result<u32> {
@@ -91,7 +116,10 @@ pub fn range(field: &'static str, label: &str, value: u32, min: u32, max: u32) -
     } else {
         Err(CoreError::validation(
             field,
-            format!("{label} deve ficar entre {min} e {max}"),
+            tr!(
+                "{label} deve ficar entre {min} e {max}",
+                "{label} must be between {min} and {max}"
+            ),
         ))
     }
 }
@@ -102,11 +130,17 @@ pub fn secret(value: Option<Secret>) -> Result<Option<Secret>> {
         Some(s) if s.is_empty() => Ok(None),
         Some(s) if s.expose().chars().count() > MAX_SECRET_CHARS => Err(CoreError::validation(
             "password",
-            format!("Senha: no máximo {MAX_SECRET_CHARS} caracteres"),
+            tr!(
+                "Senha: no máximo {MAX_SECRET_CHARS} caracteres",
+                "Password: at most {MAX_SECRET_CHARS} characters"
+            ),
         )),
         Some(s) if s.expose().contains('\0') => Err(CoreError::validation(
             "password",
-            "Senha contém um caractere inválido",
+            pick(
+                "Senha contém um caractere inválido",
+                "Password contains an invalid character",
+            ),
         )),
         other => Ok(other),
     }

@@ -16,6 +16,7 @@
     renameGroup,
   } from "../../actions";
   import { buildRows, subtreeIds, type TreeRow } from "../../domain/tree";
+  import { localeTag, t } from "../../i18n";
   import { openMenu } from "../../stores/dialogs";
   import { inventory, mutate } from "../../stores/inventory";
   import { connect } from "../../stores/sessions";
@@ -32,14 +33,16 @@
 
   const DRAG_TYPE = "application/x-ynetconsole";
 
-  const rows = $derived(
-    buildRows($inventory.groups, $inventory.devices, {
+  const rows = $derived.by(() => {
+    // Os nomes dos agrupamentos sem valor e a ordem dependem do idioma.
+    void $localeTag;
+    return buildRows($inventory.groups, $inventory.devices, {
       groupBy: $groupBy,
       query: $query,
       collapsed: $collapsed,
       onlyFavorites: $view === "favorites",
-    }),
-  );
+    });
+  });
   const folders = $derived($groupBy === "folder");
 
   let tree: HTMLElement | undefined = $state();
@@ -76,8 +79,8 @@
 
   function backgroundMenu(event: MouseEvent) {
     openMenu(event, [
-      { label: "Novo dispositivo", run: () => newDevice() },
-      { label: "Novo grupo", run: () => void createGroup(null) },
+      { label: $t("Novo dispositivo"), run: () => newDevice() },
+      { label: $t("Novo grupo"), run: () => void createGroup(null) },
     ]);
   }
 
@@ -195,7 +198,7 @@
   class="mt-2 min-h-0 flex-1 overflow-y-auto px-1 pb-6 {dropKey === 'root' ? 'bg-accent-soft/50' : ''}"
   role="tree"
   tabindex="-1"
-  aria-label="Árvore de dispositivos"
+  aria-label={$t("Árvore de dispositivos")}
   oncontextmenu={backgroundMenu}
   ondragover={(e) => dragOver(e, null)}
   ondrop={(e) => drop(e, null)}
@@ -230,7 +233,7 @@
           type="button"
           class="grid h-5 w-4 flex-none place-items-center text-faint hover:text-ink"
           tabindex="-1"
-          aria-label={row.expanded ? "Recolher" : "Expandir"}
+          aria-label={row.expanded ? $t("Recolher") : $t("Expandir")}
           onclick={(e) => {
             e.stopPropagation();
             toggleCollapsed(row.key);
@@ -262,7 +265,7 @@
           type="button"
           class="icon-btn !h-5 !w-5 {selected ? '' : 'invisible group-hover:visible'}"
           tabindex="-1"
-          aria-label="Ações"
+          aria-label={$t("Ações")}
           onclick={(e) => menu(e, row)}
         >
           <Ellipsis size={14} />
@@ -272,11 +275,11 @@
   {:else}
     <p class="px-3 py-6 text-center text-faint">
       {#if $query}
-        Nada encontrado para “{$query}”.
+        {$t("Nada encontrado para “{query}”.", { query: $query })}
       {:else if $view === "favorites"}
-        Nenhum favorito. Marque a estrela de um dispositivo para vê-lo aqui.
+        {$t("Nenhum favorito. Marque a estrela de um dispositivo para vê-lo aqui.")}
       {:else}
-        Nenhum dispositivo cadastrado.
+        {$t("Nenhum dispositivo cadastrado.")}
       {/if}
     </p>
   {/each}

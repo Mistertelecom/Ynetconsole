@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ynetconsole_core::{
     AuthMethod, CoreError, CredentialInput, DeviceInput, Group, HostKeyPolicy, MAX_GROUP_DEPTH,
-    Protocol, validate_group_name,
+    Protocol, pick, tr, validate_group_name,
 };
 use ynetconsole_db::backup::{self, BackupError};
 use ynetconsole_db::{SqliteConnection, credentials, devices, groups};
@@ -62,21 +62,38 @@ fn file_error(message: impl Into<String>) -> ManagerError {
 fn backup_error(error: BackupError) -> ManagerError {
     match error {
         BackupError::Invalid(message) => file_error(message),
-        BackupError::Io(e) => ManagerError::Internal(format!("falha ao acessar o arquivo: {e}")),
+        BackupError::Io(e) => ManagerError::Internal(tr!(
+            "falha ao acessar o arquivo: {e}",
+            "failed to access the file: {e}"
+        )),
         BackupError::Db(e) => e.into(),
     }
 }
 
 fn check_size(text: &str) -> Result<()> {
     if text.len() > MAX_TEXT_BYTES {
-        return Err(file_error("O arquivo é grande demais: o limite é de 5 MiB"));
+        return Err(file_error(pick(
+            "O arquivo é grande demais: o limite é de 5 MiB",
+            "The file is too large: the limit is 5 MiB",
+        )));
     }
     Ok(())
 }
 
-fn too_many(what: &str, limit: usize) -> ManagerError {
-    file_error(format!(
-        "O arquivo tem {what} demais: o limite é de {limit}"
+#[derive(Clone, Copy)]
+enum Kind {
+    Devices,
+    Groups,
+}
+
+fn too_many(kind: Kind, limit: usize) -> ManagerError {
+    let what = match kind {
+        Kind::Devices => pick("dispositivos", "devices"),
+        Kind::Groups => pick("grupos", "groups"),
+    };
+    file_error(tr!(
+        "O arquivo tem {what} demais: o limite é de {limit}",
+        "The file has too many {what}: the limit is {limit}"
     ))
 }
 
@@ -341,9 +358,10 @@ impl ErrorLog {
     fn finish(mut self) -> Vec<String> {
         if self.total > MAX_ERRORS {
             self.items.truncate(MAX_ERRORS - 1);
-            self.items.push(format!(
-                "… e mais {} erro(s)",
-                self.total - (MAX_ERRORS - 1)
+            self.items.push(tr!(
+                "… e mais {n} erro(s)",
+                "… and {n} more error(s)",
+                n = self.total - (MAX_ERRORS - 1)
             ));
         }
         self.items
@@ -452,14 +470,21 @@ struct FileDevice {
 }
 
 fn not_ours() -> ManagerError {
-    file_error("O arquivo não é uma exportação do Ynetconsole (JSON)")
+    file_error(pick(
+        "O arquivo não é uma exportação do Ynetconsole (JSON)",
+        "The file is not a Ynetconsole export (JSON)",
+    ))
 }
 
 fn parse_json(text: &str) -> Result<Parsed> {
     check_size(text)?;
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    let root: Value =
-        serde_json::from_str(text).map_err(|_| file_error("O arquivo não é um JSON válido"))?;
+    let root: Value = serde_json::from_str(text).map_err(|_| {
+        file_error(pick(
+            "O arquivo não é um JSON válido",
+            "The file is not valid JSON",
+        ))
+    })?;
     let envelope = Envelope::deserialize(root).map_err(|_| not_ours())?;
     if envelope.format.as_deref() != Some(FORMAT) {
         return Err(not_ours());
@@ -467,17 +492,18 @@ fn parse_json(text: &str) -> Result<Parsed> {
     match envelope.version.as_ref().and_then(Value::as_u64) {
         Some(VERSION) => {}
         Some(newer) if newer > VERSION => {
-            return Err(file_error(format!(
-                "O arquivo usa a versão {newer} do formato, mais nova que a suportada ({VERSION}): atualize o aplicativo"
+            return Err(file_error(tr!(
+                "O arquivo usa a versão {newer} do formato, mais nova que a suportada ({VERSION}): atualize o aplicativo",
+                "The file uses format version {newer}, newer than the supported one ({VERSION}): update the app"
             )));
         }
         _ => return Err(not_ours()),
     }
     if envelope.devices.len() > MAX_DEVICES {
-        return Err(too_many("dispositivos", MAX_DEVICES));
+        return Err(too_many(Kind::Devices, MAX_DEVICES));
     }
     if envelope.groups.len() > MAX_GROUPS {
-        return Err(too_many("grupos", MAX_GROUPS));
+        return Err(too_many(Kind::Groups, MAX_GROUPS));
     }
 
     let mut errors = ErrorLog::default();
@@ -485,16 +511,19 @@ fn parse_json(text: &str) -> Result<Parsed> {
 
     let mut credentials = Vec::new();
     for (index, value) in envelope.credentials.into_iter().enumerate() {
-        let label = item_label("credencial", &value, index);
+        let label = item_label(ItemKind::Credential, &value, index);
         let file: FileCredential = match serde_json::from_value(value) {
             Ok(file) => file,
             Err(e) => {
-                errors.push(format!("{label}: dados inválidos ({e})"));
+                errors.push(tr!(
+                    "{label}: dados inválidos ({e})",
+                    "{label}: invalid data ({e})"
+                ));
                 continue;
             }
         };
         if network_path(file.private_key_path.as_deref()) {
-            errors.push(format!("{label}: {NETWORK_KEY}"));
+            errors.push(format!("{label}: {}", network_key()));
             continue;
         }
         let input = CredentialInput {
@@ -513,11 +542,14 @@ fn parse_json(text: &str) -> Result<Parsed> {
 
     let mut devices = Vec::new();
     for (index, value) in envelope.devices.into_iter().enumerate() {
-        let label = item_label("dispositivo", &value, index);
+        let label = item_label(ItemKind::Device, &value, index);
         let file: FileDevice = match serde_json::from_value(value) {
             Ok(file) => file,
             Err(e) => {
-                devices.push(Row::Bad(format!("{label}: dados inválidos ({e})")));
+                devices.push(Row::Bad(tr!(
+                    "{label}: dados inválidos ({e})",
+                    "{label}: invalid data ({e})"
+                )));
                 continue;
             }
         };
@@ -526,21 +558,23 @@ fn parse_json(text: &str) -> Result<Parsed> {
             Some(id) => match group_paths.get(id) {
                 Some(Some(path)) => path.clone(),
                 Some(None) => {
-                    devices.push(Row::Bad(format!(
-                        "{label}: o grupo do dispositivo é inválido"
+                    devices.push(Row::Bad(tr!(
+                        "{label}: o grupo do dispositivo é inválido",
+                        "{label}: the device's group is invalid"
                     )));
                     continue;
                 }
                 None => {
-                    devices.push(Row::Bad(format!(
-                        "{label}: o grupo do dispositivo não existe no arquivo"
+                    devices.push(Row::Bad(tr!(
+                        "{label}: o grupo do dispositivo não existe no arquivo",
+                        "{label}: the device's group does not exist in the file"
                     )));
                     continue;
                 }
             },
         };
         if network_path(file.private_key_path.as_deref()) {
-            devices.push(Row::Bad(format!("{label}: {NETWORK_KEY}")));
+            devices.push(Row::Bad(format!("{label}: {}", network_key())));
             continue;
         }
         devices.push(Row::Ok(Box::new(RawDevice {
@@ -585,9 +619,34 @@ fn network_path(path: Option<&str>) -> bool {
     })
 }
 
-const NETWORK_KEY: &str = "o caminho da chave privada aponta para a rede e não é importado";
+fn network_key() -> &'static str {
+    pick(
+        "o caminho da chave privada aponta para a rede e não é importado",
+        "the private key path points to the network and is not imported",
+    )
+}
 
-fn item_label(kind: &str, value: &Value, index: usize) -> String {
+#[derive(Clone, Copy)]
+enum ItemKind {
+    Credential,
+    Device,
+    Group,
+    Line,
+}
+
+impl ItemKind {
+    fn word(self) -> &'static str {
+        match self {
+            Self::Credential => pick("credencial", "credential"),
+            Self::Device => pick("dispositivo", "device"),
+            Self::Group => pick("grupo", "group"),
+            Self::Line => pick("linha", "line"),
+        }
+    }
+}
+
+fn item_label(kind: ItemKind, value: &Value, index: usize) -> String {
+    let kind = kind.word();
     match value.get("name").and_then(Value::as_str) {
         Some(name) if !name.trim().is_empty() => format!("{kind} {}", name.trim()),
         _ => format!("{kind} #{}", index + 1),
@@ -600,19 +659,23 @@ type GroupPaths = HashMap<String, Option<Vec<String>>>;
 fn file_group_paths(items: Vec<Value>, errors: &mut ErrorLog) -> (Vec<Vec<String>>, GroupPaths) {
     let mut entries: Vec<FileGroup> = Vec::new();
     for (index, value) in items.into_iter().enumerate() {
-        let label = item_label("grupo", &value, index);
+        let label = item_label(ItemKind::Group, &value, index);
         match serde_json::from_value(value) {
             Ok(group) => entries.push(group),
-            Err(_) => errors.push(format!("{label}: dados inválidos (faltam id ou name)")),
+            Err(_) => errors.push(tr!(
+                "{label}: dados inválidos (faltam id ou name)",
+                "{label}: invalid data (id or name missing)"
+            )),
         }
     }
     let mut ids = HashSet::new();
     entries.retain(|group| {
         let new = ids.insert(group.id.clone());
         if !new {
-            errors.push(format!(
-                "grupo {}: id repetido no arquivo, ignorado",
-                group.name.trim()
+            errors.push(tr!(
+                "grupo {name}: id repetido no arquivo, ignorado",
+                "group {name}: duplicate id in the file, ignored",
+                name = group.name.trim()
             ));
         }
         new
@@ -627,7 +690,11 @@ fn file_group_paths(items: Vec<Value>, errors: &mut ErrorLog) -> (Vec<Vec<String
                 paths.push(path);
             }
             Err(message) => {
-                errors.push(format!("grupo {}: {message}", group.name.trim()));
+                errors.push(tr!(
+                    "grupo {name}: {message}",
+                    "group {name}: {message}",
+                    name = group.name.trim()
+                ));
                 resolved.insert(group.id.clone(), None);
             }
         }
@@ -644,30 +711,36 @@ fn chain_of(
     let mut current = Some(group);
     while let Some(g) = current {
         if !seen.insert(g.id.as_str()) {
-            return Err("o grupo está dentro dele mesmo".into());
+            return Err(pick(
+                "o grupo está dentro dele mesmo",
+                "the group is inside itself",
+            )
+            .into());
         }
         let own = names.is_empty();
         let name = validate_group_name(&g.name).map_err(|e| {
             if own {
                 e.to_string()
             } else {
-                format!("um grupo acima é inválido: {e}")
+                tr!(
+                    "um grupo acima é inválido: {e}",
+                    "a group above is invalid: {e}"
+                )
             }
         })?;
         names.push(name);
         if names.len() > MAX_GROUP_DEPTH {
-            return Err(format!(
-                "a árvore aceita no máximo {MAX_GROUP_DEPTH} níveis de grupos"
+            return Err(tr!(
+                "a árvore aceita no máximo {MAX_GROUP_DEPTH} níveis de grupos",
+                "the tree accepts at most {MAX_GROUP_DEPTH} levels of groups"
             ));
         }
         current = match g.parent_id.as_deref().filter(|p| !p.is_empty()) {
             None => None,
-            Some(parent) => Some(
-                by_id
-                    .get(parent)
-                    .copied()
-                    .ok_or("o grupo pai não existe no arquivo")?,
-            ),
+            Some(parent) => Some(by_id.get(parent).copied().ok_or(pick(
+                "o grupo pai não existe no arquivo",
+                "the parent group does not exist in the file",
+            ))?),
         };
     }
     names.reverse();
@@ -699,8 +772,9 @@ fn parse_group_path(text: &str) -> std::result::Result<Vec<String>, String> {
         path.push(validate_group_name(&segment).map_err(|e| e.to_string())?);
     }
     if path.len() > MAX_GROUP_DEPTH {
-        return Err(format!(
-            "a árvore aceita no máximo {MAX_GROUP_DEPTH} níveis de grupos"
+        return Err(tr!(
+            "a árvore aceita no máximo {MAX_GROUP_DEPTH} níveis de grupos",
+            "the tree accepts at most {MAX_GROUP_DEPTH} levels of groups"
         ));
     }
     Ok(path)
@@ -710,9 +784,10 @@ fn parse_csv(text: &str) -> Result<Parsed> {
     check_size(text)?;
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let wrong = || {
-        file_error(
+        file_error(pick(
             "O arquivo não parece um CSV de dispositivos do Ynetconsole: o cabeçalho precisa ter ao menos as colunas name e host",
-        )
+            "The file does not look like a Ynetconsole devices CSV: the header needs at least the name and host columns",
+        ))
     };
     // O Excel em pt-BR grava com ponto e vírgula.
     let first_line = text.lines().next().unwrap_or("");
@@ -742,7 +817,10 @@ fn parse_csv(text: &str) -> Result<Parsed> {
             Ok(record) => record,
             Err(e) => {
                 let line = e.position().map_or(0, csv::Position::line);
-                devices.push(Row::Bad(format!("linha {line}: o CSV está malformado")));
+                devices.push(Row::Bad(tr!(
+                    "linha {line}: o CSV está malformado",
+                    "line {line}: the CSV is malformed"
+                )));
                 break;
             }
         };
@@ -751,9 +829,13 @@ fn parse_csv(text: &str) -> Result<Parsed> {
         }
         rows += 1;
         if rows > MAX_DEVICES {
-            return Err(too_many("dispositivos", MAX_DEVICES));
+            return Err(too_many(Kind::Devices, MAX_DEVICES));
         }
-        let label = format!("linha {}", record.position().map_or(0, csv::Position::line));
+        let label = format!(
+            "{} {}",
+            ItemKind::Line.word(),
+            record.position().map_or(0, csv::Position::line)
+        );
         let get = |column: &str| -> String {
             columns
                 .get(column)
@@ -766,8 +848,9 @@ fn parse_csv(text: &str) -> Result<Parsed> {
             "" | "ssh" => Protocol::Ssh,
             "telnet" => Protocol::Telnet,
             other => {
-                devices.push(Row::Bad(format!(
-                    "{label}: protocolo «{other}» inválido (use ssh ou telnet)"
+                devices.push(Row::Bad(tr!(
+                    "{label}: protocolo «{other}» inválido (use ssh ou telnet)",
+                    "{label}: invalid protocol «{other}» (use ssh or telnet)"
                 )));
                 continue;
             }
@@ -778,7 +861,10 @@ fn parse_csv(text: &str) -> Result<Parsed> {
             value => match value.parse::<u32>() {
                 Ok(port) => Some(port),
                 Err(_) => {
-                    devices.push(Row::Bad(format!("{label}: porta «{value}» inválida")));
+                    devices.push(Row::Bad(tr!(
+                        "{label}: porta «{value}» inválida",
+                        "{label}: invalid port «{value}»"
+                    )));
                     continue;
                 }
             },
@@ -786,7 +872,10 @@ fn parse_csv(text: &str) -> Result<Parsed> {
         let path = match parse_group_path(&get("group")) {
             Ok(path) => path,
             Err(message) => {
-                devices.push(Row::Bad(format!("{label}: grupo inválido: {message}")));
+                devices.push(Row::Bad(tr!(
+                    "{label}: grupo inválido: {message}",
+                    "{label}: invalid group: {message}"
+                )));
                 continue;
             }
         };
@@ -794,7 +883,7 @@ fn parse_csv(text: &str) -> Result<Parsed> {
             group_keys.insert(path_key(&path[..depth]));
         }
         if group_keys.len() > MAX_GROUPS {
-            return Err(too_many("grupos", MAX_GROUPS));
+            return Err(too_many(Kind::Groups, MAX_GROUPS));
         }
 
         devices.push(Row::Ok(Box::new(RawDevice {
@@ -828,7 +917,10 @@ fn parse_csv(text: &str) -> Result<Parsed> {
         })));
     }
     if devices.is_empty() {
-        return Err(file_error("O arquivo CSV não tem nenhum dispositivo"));
+        return Err(file_error(pick(
+            "O arquivo CSV não tem nenhum dispositivo",
+            "The CSV file has no devices",
+        )));
     }
     // No CSV, os grupos só nascem junto com um dispositivo válido que os usa.
     Ok(Parsed {
@@ -1004,15 +1096,16 @@ impl Manager {
                 Some(saved) if saved.reusable_by(&input) => Link::Ready(saved.reference.clone()),
                 Some(_) => {
                     let original = input.name.clone();
-                    input.name = format!("{original} (importada)");
+                    input.name = tr!("{original} (importada)", "{original} (imported)");
                     match by_name.get(&input.name.to_lowercase()) {
                         Some(saved) if saved.reusable_by(&input) => {
                             Link::Ready(saved.reference.clone())
                         }
                         Some(_) => {
-                            errors.push(format!(
-                                "credencial {original}: já existem «{original}» e «{}»; renomeie uma delas e importe de novo",
-                                input.name
+                            errors.push(tr!(
+                                "credencial {original}: já existem «{original}» e «{renamed}»; renomeie uma delas e importe de novo",
+                                "credential {original}: «{original}» and «{renamed}» already exist; rename one of them and import again",
+                                renamed = input.name
                             ));
                             continue;
                         }
@@ -1069,16 +1162,18 @@ impl Manager {
                         Link::Ready(reference) => reference.auth_method,
                         Link::Pending(input) => input.auth_method,
                     }) else {
-                        errors.push(format!(
-                            "{}: a credencial «{file_id}» não existe no arquivo ou é inválida",
-                            raw.label
+                        errors.push(tr!(
+                            "{label}: a credencial «{file_id}» não existe no arquivo ou é inválida",
+                            "{label}: the credential «{file_id}» does not exist in the file or is invalid",
+                            label = raw.label
                         ));
                         continue;
                     };
                     if raw.protocol == Protocol::Telnet && found == AuthMethod::PrivateKey {
-                        errors.push(format!(
-                            "{}: Telnet não usa chave privada, e a credencial é de chave",
-                            raw.label
+                        errors.push(tr!(
+                            "{label}: Telnet não usa chave privada, e a credencial é de chave",
+                            "{label}: Telnet does not use a private key, and the credential is a key one",
+                            label = raw.label
                         ));
                         continue;
                     }
@@ -1147,9 +1242,10 @@ impl Manager {
                     let id = new_id();
                     credentials::insert(&mut tx, &id, pending, false, now).await?;
                     summary.credentials += 1;
-                    errors.push(format!(
-                        "aviso: já havia uma credencial com o mesmo nome; foi criada «{}», sem senha, para o arquivo não usar a sua. Se o arquivo é seu, troque a credencial nos dispositivos",
-                        pending.name
+                    errors.push(tr!(
+                        "aviso: já havia uma credencial com o mesmo nome; foi criada «{name}», sem senha, para o arquivo não usar a sua. Se o arquivo é seu, troque a credencial nos dispositivos",
+                        "warning: a credential with the same name already existed; «{name}» was created, without a password, so the file does not use yours. If the file is yours, change the credential on the devices",
+                        name = pending.name
                     ));
                     let auth_method = pending.auth_method;
                     *link = Link::Ready(CredentialRef { id, auth_method });

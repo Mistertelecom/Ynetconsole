@@ -2,6 +2,7 @@
   // Chave de servidor desconhecida ou dados que o equipamento pede.
   import ShieldAlert from "@lucide/svelte/icons/shield-alert";
 
+  import { t } from "../../i18n";
   import { answer, tabs, type QuestionEvent } from "../../stores/sessions";
   import Dialog from "../ui/Dialog.svelte";
 
@@ -30,7 +31,7 @@
 </script>
 
 <Dialog
-  title={event.type === "hostKey" ? "Chave do servidor desconhecida" : `${title}: ${event.title}`}
+  title={event.type === "hostKey" ? $t("Chave do servidor desconhecida") : `${title}: ${event.title}`}
   onclose={cancel}
   onsubmit={submit}
 >
@@ -39,13 +40,14 @@
       <ShieldAlert size={22} class="flex-none text-warn" />
       <div class="min-w-0">
         <p>
-          Primeira conexão com <span class="font-mono">{event.host}:{event.port}</span>. Confira a
-          impressão digital no próprio equipamento antes de confiar.
+          {$t("Primeira conexão com")} <span class="font-mono">{event.host}:{event.port}</span>. {$t(
+            "Confira a impressão digital no próprio equipamento antes de confiar.",
+          )}
         </p>
         <dl class="mt-3 grid grid-cols-[80px_minmax(0,1fr)] gap-y-1">
-          <dt class="text-faint">Tipo</dt>
+          <dt class="text-faint">{$t("Tipo")}</dt>
           <dd class="font-mono text-[12px]">{event.algorithm}</dd>
-          <dt class="text-faint">Impressão</dt>
+          <dt class="text-faint">{$t("Impressão")}</dt>
           <dd class="selectable font-mono text-[12px] break-all">{event.fingerprint}</dd>
         </dl>
       </div>
@@ -73,10 +75,10 @@
 
   {#snippet footer()}
     <button type="button" class="btn" data-autofocus={event.type === "hostKey" ? true : undefined} onclick={cancel}>
-      Cancelar
+      {$t("Cancelar")}
     </button>
     <button type="submit" class="btn btn-primary">
-      {event.type === "hostKey" ? "Confiar e conectar" : "Enviar"}
+      {event.type === "hostKey" ? $t("Confiar e conectar") : $t("Enviar")}
     </button>
   {/snippet}
 </Dialog>

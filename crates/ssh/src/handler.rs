@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use russh::client::{DisconnectReason, Handler};
 use russh::keys::{HashAlg, PublicKey, PublicKeyOrCertificate};
+use ynetconsole_core::{pick, tr};
 use ynetconsole_transport::{Asker, ConnectError, HostKey};
 
 use crate::ask;
@@ -49,7 +50,13 @@ impl ClientHandler {
             return Err(ConnectError::HostKeyUnknown);
         }
         let openssh = openssh_line(presented).ok_or_else(|| {
-            ConnectError::Protocol("não foi possível ler a chave apresentada pelo servidor".into())
+            ConnectError::Protocol(
+                pick(
+                    "não foi possível ler a chave apresentada pelo servidor",
+                    "could not read the key presented by the server",
+                )
+                .into(),
+            )
         })?;
         let key = HostKey {
             algorithm: presented.algorithm().to_string(),
@@ -73,7 +80,11 @@ impl Handler for ClientHandler {
     ) -> Result<bool, Self::Error> {
         let PublicKeyOrCertificate::PublicKey { key, .. } = server_public_key else {
             return Err(HandlerError::Connect(ConnectError::Protocol(
-                "o servidor apresentou um certificado, que não é suportado".into(),
+                pick(
+                    "o servidor apresentou um certificado, que não é suportado",
+                    "the server presented a certificate, which is not supported",
+                )
+                .into(),
             )));
         };
         // Nunca devolve `Ok(true)` sem passar pela decisão acima.
@@ -88,15 +99,25 @@ impl Handler for ClientHandler {
         let text = match &reason {
             DisconnectReason::ReceivedDisconnect(info) => {
                 if info.message.trim().is_empty() {
-                    "o equipamento encerrou a conexão".to_owned()
+                    pick(
+                        "o equipamento encerrou a conexão",
+                        "the device closed the connection",
+                    )
+                    .to_owned()
                 } else {
-                    format!("o equipamento encerrou a conexão: {}", info.message.trim())
+                    tr!(
+                        "o equipamento encerrou a conexão: {reason}",
+                        "the device closed the connection: {reason}",
+                        reason = info.message.trim()
+                    )
                 }
             }
             DisconnectReason::Error(HandlerError::Russh(error)) => lost_message(error),
-            DisconnectReason::Error(HandlerError::Connect(_)) => {
-                "a conexão foi interrompida".to_owned()
-            }
+            DisconnectReason::Error(HandlerError::Connect(_)) => pick(
+                "a conexão foi interrompida",
+                "the connection was interrupted",
+            )
+            .to_owned(),
         };
         if let Ok(mut lost) = self.lost.lock() {
             lost.get_or_insert(text);

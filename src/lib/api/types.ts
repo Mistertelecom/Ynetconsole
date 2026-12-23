@@ -83,9 +83,11 @@ export interface Settings {
   confirmMultilinePaste: boolean;
   copyOnSelect: boolean;
   highlightOutput: boolean;
+  language: "auto" | "pt" | "en";
 }
 
 export interface AppInfo {
+  systemLanguage: "pt" | "en";
   version: string;
   dataDir: string;
   logDir: string;

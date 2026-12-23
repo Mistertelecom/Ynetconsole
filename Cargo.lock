@@ -4826,6 +4826,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sys-locale"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8eab9a99a024a169fe8a903cf9d4a3b3601109bcc13bd9e3c6fff259138626c4"
+dependencies = [
+ "libc",
+]
+
+[[package]]
 name = "system-deps"
 version = "7.0.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6555,11 +6564,12 @@ checksum = "ea6fc2961e4ef194dcbfe56bb845534d0dc8098940c7e5c012a258bfec6701bd"
 
 [[package]]
 name = "ynetconsole"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "encoding_rs",
  "rfd",
  "serde",
+ "sys-locale",
  "tauri",
  "tauri-build",
  "tauri-plugin-clipboard-manager",
@@ -6577,7 +6587,7 @@ dependencies = [
 
 [[package]]
 name = "ynetconsole-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -6587,7 +6597,7 @@ dependencies = [
 
 [[package]]
 name = "ynetconsole-db"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "sqlx",
@@ -6598,7 +6608,7 @@ dependencies = [
 
 [[package]]
 name = "ynetconsole-manager"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "csv",
  "serde",
@@ -6616,7 +6626,7 @@ dependencies = [
 
 [[package]]
 name = "ynetconsole-session"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "encoding_rs",
  "serde",
@@ -6636,7 +6646,7 @@ dependencies = [
 
 [[package]]
 name = "ynetconsole-ssh"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "rand",
  "russh",
@@ -6650,7 +6660,7 @@ dependencies = [
 
 [[package]]
 name = "ynetconsole-telnet"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "tokio",
  "tracing",
@@ -6661,7 +6671,7 @@ dependencies = [
 
 [[package]]
 name = "ynetconsole-testserver"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "rand",
  "russh",
@@ -6670,7 +6680,7 @@ dependencies = [
 
 [[package]]
 name = "ynetconsole-transport"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "thiserror 2.0.24",
  "tokio",
@@ -6679,7 +6689,7 @@ dependencies = [
 
 [[package]]
 name = "ynetconsole-vault"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "apple-native-keyring-store",
  "keyring-core",

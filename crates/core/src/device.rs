@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{CoreError, Result, Secret, validate};
+use crate::{CoreError, Result, Secret, pick, validate};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -147,16 +147,17 @@ pub struct DeviceInput {
 impl DeviceInput {
     /// Valida e normaliza. O que volta daqui pode ir ao banco.
     pub fn validated(mut self) -> Result<Self> {
-        self.name = validate::required_line("name", "Nome", &self.name, 100)?;
+        self.name = validate::required_line("name", pick("Nome", "Name"), &self.name, 100)?;
         self.host = validate::host(&self.host)?;
         validate::port(self.port)?;
-        self.username = validate::line("username", "Usuário", &self.username, 128)?;
-        self.vendor = validate::line("vendor", "Fabricante", &self.vendor, 64)?;
-        self.model = validate::line("model", "Modelo", &self.model, 64)?;
+        self.username =
+            validate::line("username", pick("Usuário", "Username"), &self.username, 128)?;
+        self.vendor = validate::line("vendor", pick("Fabricante", "Vendor"), &self.vendor, 64)?;
+        self.model = validate::line("model", pick("Modelo", "Model"), &self.model, 64)?;
         self.password = validate::secret(self.password)?;
         validate::range(
             "connectTimeoutSecs",
-            "Timeout (s)",
+            pick("Timeout (s)", "Timeout (s)"),
             self.connect_timeout_secs,
             1,
             600,
@@ -178,7 +179,10 @@ impl DeviceInput {
         {
             return Err(CoreError::validation(
                 "description",
-                "Descrição: até 2000 caracteres, sem caracteres de controle",
+                pick(
+                    "Descrição: até 2000 caracteres, sem caracteres de controle",
+                    "Description: up to 2000 characters, no control characters",
+                ),
             ));
         }
 
@@ -194,7 +198,10 @@ impl DeviceInput {
             if self.protocol == Protocol::Telnet && self.auth_method == AuthMethod::PrivateKey {
                 return Err(CoreError::validation(
                     "authMethod",
-                    "Telnet só autentica por senha",
+                    pick(
+                        "Telnet só autentica por senha",
+                        "Telnet only authenticates by password",
+                    ),
                 ));
             }
             self.private_key_path =
@@ -207,17 +214,23 @@ impl DeviceInput {
             None | Some("") => None,
             Some(c) if is_hex_color(c) => Some(c.to_ascii_lowercase()),
             Some(_) => {
-                return Err(CoreError::validation("color", "Cor inválida (use #rrggbb)"));
+                return Err(CoreError::validation(
+                    "color",
+                    pick("Cor inválida (use #rrggbb)", "Invalid color (use #rrggbb)"),
+                ));
             }
         };
         if !TERMINAL_TYPES.contains(&self.terminal_type.as_str()) {
             return Err(CoreError::validation(
                 "terminalType",
-                "Tipo de terminal desconhecido",
+                pick("Tipo de terminal desconhecido", "Unknown terminal type"),
             ));
         }
         if !CHARSETS.contains(&self.charset.as_str()) {
-            return Err(CoreError::validation("charset", "Charset não suportado"));
+            return Err(CoreError::validation(
+                "charset",
+                pick("Charset não suportado", "Unsupported charset"),
+            ));
         }
         Ok(self)
     }
@@ -230,7 +243,7 @@ pub(crate) fn private_key_path(method: AuthMethod, path: Option<&str>) -> Result
         AuthMethod::PrivateKey => {
             let path = validate::required_line(
                 "privateKeyPath",
-                "Arquivo da chave privada",
+                pick("Arquivo da chave privada", "Private key file"),
                 path.unwrap_or_default(),
                 1024,
             )?;
@@ -242,14 +255,17 @@ pub(crate) fn private_key_path(method: AuthMethod, path: Option<&str>) -> Result
 fn normalize_tags(tags: &[String]) -> Result<Vec<String>> {
     let mut out: Vec<String> = Vec::new();
     for tag in tags {
-        let tag = validate::line("tags", "Tag", tag, 32)?;
+        let tag = validate::line("tags", pick("Tag", "Tag"), tag, 32)?;
         let known = out.iter().any(|t| t.to_lowercase() == tag.to_lowercase());
         if !tag.is_empty() && !known {
             out.push(tag);
         }
     }
     if out.len() > 20 {
-        return Err(CoreError::validation("tags", "No máximo 20 tags"));
+        return Err(CoreError::validation(
+            "tags",
+            pick("No máximo 20 tags", "At most 20 tags"),
+        ));
     }
     Ok(out)
 }

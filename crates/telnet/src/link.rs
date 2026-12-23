@@ -9,6 +9,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 use tokio::time::{Instant, sleep_until};
+use ynetconsole_core::{pick, tr};
 use ynetconsole_transport::{CloseReason, Command, Event, LINK_BUFFER, Link};
 use zeroize::Zeroize;
 
@@ -116,7 +117,11 @@ async fn run(
                         last_write = Instant::now();
                     }
                     Ok(_) => close_with(&mut closing, &mut outbox, CloseReason::Lost(
-                        "Conexão perdida: o equipamento parou de aceitar dados".into())),
+                        pick(
+                        "Conexão perdida: o equipamento parou de aceitar dados",
+                        "Connection lost: the device stopped accepting data",
+                    )
+                    .into())),
                     Err(e) => close_with(&mut closing, &mut outbox, lost(&e)),
                 }
             }
@@ -130,7 +135,11 @@ async fn run(
                         parser.feed(&inbuf[..n], &mut data, &mut outbox.buf);
                         if outbox.len() > OUTBOX_HARD_LIMIT {
                             close_with(&mut closing, &mut outbox, CloseReason::Lost(
-                                "Conexão perdida: negociação Telnet descontrolada".into()));
+                                pick(
+                                "Conexão perdida: negociação Telnet descontrolada",
+                                "Connection lost: Telnet negotiation out of control",
+                            )
+                            .into()));
                         }
                         if let Some(l) = login.as_mut() {
                             l.feed(&data);
@@ -208,22 +217,36 @@ fn close_with(closing: &mut Option<CloseReason>, outbox: &mut Outbox, reason: Cl
 }
 
 fn lost(error: &io::Error) -> CloseReason {
-    CloseReason::Lost(format!("Conexão perdida: {}", describe_io(error)))
+    CloseReason::Lost(tr!(
+        "Conexão perdida: {reason}",
+        "Connection lost: {reason}",
+        reason = describe_io(error)
+    ))
 }
 
-/// Texto em português para os erros de rede mais comuns.
+/// Texto (no idioma atual) para os erros de rede mais comuns.
 pub(crate) fn describe_io(error: &io::Error) -> String {
     use io::ErrorKind as K;
     match error.kind() {
-        K::ConnectionRefused => "conexão recusada pelo equipamento".into(),
-        K::ConnectionReset => "conexão reiniciada pelo equipamento".into(),
-        K::ConnectionAborted => "conexão interrompida".into(),
-        K::BrokenPipe => "conexão encerrada".into(),
-        K::TimedOut => "tempo esgotado".into(),
-        K::NotConnected => "sem conexão".into(),
-        K::HostUnreachable => "equipamento inacessível".into(),
-        K::NetworkUnreachable => "rede inacessível".into(),
-        K::AddrNotAvailable | K::InvalidInput => "endereço inválido".into(),
+        K::ConnectionRefused => pick(
+            "conexão recusada pelo equipamento",
+            "connection refused by the device",
+        )
+        .into(),
+        K::ConnectionReset => pick(
+            "conexão reiniciada pelo equipamento",
+            "connection reset by the device",
+        )
+        .into(),
+        K::ConnectionAborted => pick("conexão interrompida", "connection aborted").into(),
+        K::BrokenPipe => pick("conexão encerrada", "connection closed").into(),
+        K::TimedOut => pick("tempo esgotado", "timed out").into(),
+        K::NotConnected => pick("sem conexão", "not connected").into(),
+        K::HostUnreachable => pick("equipamento inacessível", "device unreachable").into(),
+        K::NetworkUnreachable => pick("rede inacessível", "network unreachable").into(),
+        K::AddrNotAvailable | K::InvalidInput => {
+            pick("endereço inválido", "invalid address").into()
+        }
         _ => error.to_string(),
     }
 }

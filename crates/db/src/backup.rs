@@ -18,6 +18,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use sqlx::sqlite::SqliteConnectOptions;
 use sqlx::{Connection, SqliteConnection};
 use thiserror::Error;
+use ynetconsole_core::{pick, tr};
 
 use crate::{Database, DbError};
 
@@ -41,7 +42,7 @@ pub enum BackupError {
     /// Problema com o arquivo escolhido; a mensagem pode ser mostrada ao usuário.
     #[error("{0}")]
     Invalid(String),
-    #[error("falha ao acessar o arquivo: {0}")]
+    #[error("{}", tr!("falha ao acessar o arquivo: {e}", "failed to access the file: {e}", e = .0))]
     Io(#[from] std::io::Error),
     #[error(transparent)]
     Db(#[from] DbError),
@@ -124,20 +125,27 @@ pub async fn backup_to(db: &Database, destination: &Path) -> Result<()> {
             with_suffix(current, "-shm"),
         ];
         if protected.iter().any(|p| same_file(p, destination)) {
-            return Err(invalid(
+            return Err(invalid(pick(
                 "O destino não pode ser o próprio banco em uso: escolha outro arquivo",
-            ));
+                "The destination cannot be the database in use: choose another file",
+            )));
         }
     }
     if destination.is_dir() {
-        return Err(invalid("O destino é uma pasta: informe o nome do arquivo"));
+        return Err(invalid(pick(
+            "O destino é uma pasta: informe o nome do arquivo",
+            "The destination is a folder: enter a file name",
+        )));
     }
     let parent = destination
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or_else(|| Path::new("."));
     if !parent.is_dir() {
-        return Err(invalid("A pasta de destino não existe"));
+        return Err(invalid(pick(
+            "A pasta de destino não existe",
+            "The destination folder does not exist",
+        )));
     }
 
     let temporary = with_suffix(destination, &unique_suffix());
@@ -156,9 +164,12 @@ async fn vacuum_into<'e, E>(executor: E, target: &Path) -> Result<()>
 where
     E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
 {
-    let target = target
-        .to_str()
-        .ok_or_else(|| invalid("O caminho do arquivo tem caracteres inválidos"))?;
+    let target = target.to_str().ok_or_else(|| {
+        invalid(pick(
+            "O caminho do arquivo tem caracteres inválidos",
+            "The file path has invalid characters",
+        ))
+    })?;
     sqlx::query("VACUUM INTO ?")
         .bind(target)
         .execute(executor)
@@ -169,14 +180,25 @@ where
 /// Abre o arquivo somente leitura e confere que é um banco íntegro do
 /// aplicativo, numa versão que esta compilação entende.
 async fn open_checked(path: &Path) -> Result<SqliteConnection> {
-    let not_a_backup = || invalid("O arquivo escolhido não é um backup do Ynetconsole");
+    let not_a_backup = || {
+        invalid(pick(
+            "O arquivo escolhido não é um backup do Ynetconsole",
+            "The chosen file is not a Ynetconsole backup",
+        ))
+    };
 
     let meta = fs::metadata(path).map_err(|e| match e.kind() {
-        std::io::ErrorKind::NotFound => invalid("O arquivo escolhido não existe"),
+        std::io::ErrorKind::NotFound => invalid(pick(
+            "O arquivo escolhido não existe",
+            "The chosen file does not exist",
+        )),
         _ => BackupError::Io(e),
     })?;
     if !meta.is_file() {
-        return Err(invalid("Escolha um arquivo, não uma pasta"));
+        return Err(invalid(pick(
+            "Escolha um arquivo, não uma pasta",
+            "Choose a file, not a folder",
+        )));
     }
     let mut header = [0_u8; 16];
     let mut file = fs::File::open(path)?;
@@ -202,7 +224,12 @@ async fn open_checked(path: &Path) -> Result<SqliteConnection> {
 }
 
 async fn check_contents(conn: &mut SqliteConnection) -> Result<()> {
-    let corrupt = || invalid("O arquivo escolhido está corrompido e não pode ser restaurado");
+    let corrupt = || {
+        invalid(pick(
+            "O arquivo escolhido está corrompido e não pode ser restaurado",
+            "The chosen file is corrupted and cannot be restored",
+        ))
+    };
     let verdict: Vec<String> = sqlx::query_scalar("PRAGMA integrity_check")
         .fetch_all(&mut *conn)
         .await
@@ -218,9 +245,10 @@ async fn check_contents(conn: &mut SqliteConnection) -> Result<()> {
             .map_err(|_| corrupt())?;
     let tables: HashSet<String> = tables.into_iter().collect();
     if REQUIRED_TABLES.iter().any(|t| !tables.contains(*t)) {
-        return Err(invalid(
+        return Err(invalid(pick(
             "O arquivo escolhido não é um backup do Ynetconsole: faltam tabelas do aplicativo",
-        ));
+            "The chosen file is not a Ynetconsole backup: application tables are missing",
+        )));
     }
 
     // Gatilho ou visão o aplicativo não cria: um arquivo que traz um foi alterado.
@@ -230,9 +258,10 @@ async fn check_contents(conn: &mut SqliteConnection) -> Result<()> {
             .await
             .map_err(|_| corrupt())?;
     if extras > 0 {
-        return Err(invalid(
+        return Err(invalid(pick(
             "O arquivo tem objetos que o Ynetconsole não cria e não será restaurado",
-        ));
+            "The file has objects that Ynetconsole does not create and will not be restored",
+        )));
     }
 
     let applied: Vec<(i64, Vec<u8>, bool)> =
@@ -241,9 +270,10 @@ async fn check_contents(conn: &mut SqliteConnection) -> Result<()> {
             .await
             .map_err(|_| corrupt())?;
     if applied.is_empty() {
-        return Err(invalid(
+        return Err(invalid(pick(
             "O backup não tem o histórico de atualizações do banco",
-        ));
+            "The backup has no database update history",
+        )));
     }
     let known = sqlx::migrate!();
     let supported = known
@@ -254,14 +284,16 @@ async fn check_contents(conn: &mut SqliteConnection) -> Result<()> {
         .unwrap_or(0);
     for (version, checksum, success) in applied {
         if !success {
-            return Err(invalid(
+            return Err(invalid(pick(
                 "O backup foi feito no meio de uma atualização do banco e não pode ser restaurado",
-            ));
+                "The backup was made in the middle of a database update and cannot be restored",
+            )));
         }
         if version > supported {
-            return Err(invalid(
+            return Err(invalid(pick(
                 "Este backup foi feito por uma versão mais nova do Ynetconsole: atualize o aplicativo antes de restaurar",
-            ));
+                "This backup was made by a newer version of Ynetconsole: update the app before restoring",
+            )));
         }
         // A mesma conferência que `Database::open` faria depois da troca.
         let matches = known
@@ -269,9 +301,10 @@ async fn check_contents(conn: &mut SqliteConnection) -> Result<()> {
             .iter()
             .any(|m| m.version == version && m.checksum.as_ref() == checksum.as_slice());
         if !matches {
-            return Err(invalid(
+            return Err(invalid(pick(
                 "O backup vem de uma versão incompatível do Ynetconsole e não pode ser restaurado",
-            ));
+                "The backup comes from an incompatible version of Ynetconsole and cannot be restored",
+            )));
         }
     }
     Ok(())
@@ -308,7 +341,10 @@ async fn rename_retrying(from: &Path, to: &Path) -> std::io::Result<()> {
 /// em uso. Só `apply_pending_restore` faz a troca.
 pub async fn stage_restore(source: &Path, database: &Path) -> Result<()> {
     if same_file(source, database) {
-        return Err(invalid("Escolha um arquivo de backup, não o banco em uso"));
+        return Err(invalid(pick(
+            "Escolha um arquivo de backup, não o banco em uso",
+            "Choose a backup file, not the database in use",
+        )));
     }
     let mut conn = open_checked(source).await?;
 

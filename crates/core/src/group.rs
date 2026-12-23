@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-use crate::{Result, validate};
+use crate::{Result, pick, validate};
 
 /// Profundidade máxima da árvore de grupos.
 pub const MAX_GROUP_DEPTH: usize = 8;
@@ -14,5 +14,5 @@ pub struct Group {
 }
 
 pub fn validate_group_name(name: &str) -> Result<String> {
-    validate::required_line("name", "Nome do grupo", name, 64)
+    validate::required_line("name", pick("Nome do grupo", "Group name"), name, 64)
 }

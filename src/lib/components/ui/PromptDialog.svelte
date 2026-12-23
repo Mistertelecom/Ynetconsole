@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../../i18n";
   import { prompt, type PromptRequest } from "../../stores/dialogs";
   import Dialog from "./Dialog.svelte";
 
@@ -47,7 +48,7 @@
         data-autofocus={request.danger || request.detail ? true : undefined}
         onclick={() => answer(request, null)}
       >
-        Cancelar
+        {$t("Cancelar")}
       </button>
       <button
         type="submit"

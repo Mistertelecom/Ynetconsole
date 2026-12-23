@@ -1,5 +1,6 @@
 // Funções puras: busca, caminho de grupo e linhas visíveis da árvore.
 import type { Device, Group } from "../api/types";
+import { localeTag, tr } from "../i18n";
 
 export type GroupBy = "folder" | "vendor" | "tag";
 
@@ -31,9 +32,16 @@ export interface TreeOptions {
   onlyFavorites: boolean;
 }
 
-const collator = new Intl.Collator("pt-BR", { numeric: true, sensitivity: "base" });
+let collator = new Intl.Collator("pt-BR", { numeric: true, sensitivity: "base" });
+// Segue o idioma da interface; recriado só quando ele muda.
+localeTag.subscribe((tag) => {
+  collator = new Intl.Collator(tag, { numeric: true, sensitivity: "base" });
+});
 
-export const byName = <T extends { name: string }>(a: T, b: T) => collator.compare(a.name, b.name);
+/** Compara textos na ordem do idioma em uso. */
+export const compareText = (a: string, b: string) => collator.compare(a, b);
+
+export const byName = <T extends { name: string }>(a: T, b: T) => compareText(a.name, b.name);
 
 export function normalize(text: string): string {
   return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
@@ -164,7 +172,7 @@ function facetRows(
   facet: "vendor" | "tag",
   isOpen: (key: string) => boolean,
 ): TreeRow[] {
-  const empty = facet === "vendor" ? "Sem fabricante" : "Sem tag";
+  const empty = facet === "vendor" ? tr("Sem fabricante") : tr("Sem tag");
   const buckets = new Map<string, { name: string; devices: Device[] }>();
   for (const device of devices) {
     const values = facet === "vendor" ? [device.vendor] : device.tags;

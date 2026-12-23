@@ -19,6 +19,7 @@ use russh::ChannelMsg;
 use russh::client::{self, Handle, Msg};
 use russh::keys::PublicKey;
 use tokio::net::TcpStream;
+use ynetconsole_core::pick;
 use ynetconsole_transport::{Asker, ConnectError, ConnectParams, Link};
 
 use crate::auth::AuthContext;
@@ -41,7 +42,15 @@ pub async fn connect(params: ConnectParams, asker: Asker) -> Result<Link, Connec
     // Com prazo: um disco ou compartilhamento que não responde não trava a aba.
     let prepared = tokio::time::timeout(params.connect_timeout, auth::prepare(&params))
         .await
-        .map_err(|_| ConnectError::KeyFile("o arquivo da chave não respondeu a tempo".into()))??;
+        .map_err(|_| {
+            ConnectError::KeyFile(
+                pick(
+                    "o arquivo da chave não respondeu a tempo",
+                    "the key file did not respond in time",
+                )
+                .into(),
+            )
+        })??;
 
     tracing::debug!(host = %params.host, port = params.port, "SSH: conectando");
     let clock = Clock::start(params.connect_timeout);
@@ -54,7 +63,13 @@ pub async fn connect(params: ConnectParams, asker: Asker) -> Result<Link, Connec
 
 fn parse_known_key(line: &str) -> Result<PublicKey, ConnectError> {
     PublicKey::from_openssh(line.trim()).map_err(|_| {
-        ConnectError::Protocol("a chave registrada para este equipamento é inválida".into())
+        ConnectError::Protocol(
+            pick(
+                "a chave registrada para este equipamento é inválida",
+                "the key registered for this device is invalid",
+            )
+            .into(),
+        )
     })
 }
 
@@ -99,7 +114,15 @@ async fn establish(
 async fn open_tcp(host: &str, port: u16) -> Result<TcpStream, ConnectError> {
     let addrs: Vec<_> = tokio::net::lookup_host((host, port))
         .await
-        .map_err(|_| ConnectError::Unreachable("não foi possível resolver o endereço".into()))?
+        .map_err(|_| {
+            ConnectError::Unreachable(
+                pick(
+                    "não foi possível resolver o endereço",
+                    "could not resolve the address",
+                )
+                .into(),
+            )
+        })?
         .collect();
     let mut last = None;
     for addr in addrs {
@@ -113,7 +136,13 @@ async fn open_tcp(host: &str, port: u16) -> Result<TcpStream, ConnectError> {
         }
     }
     Err(last.unwrap_or_else(|| {
-        ConnectError::Unreachable("o nome não corresponde a nenhum endereço".into())
+        ConnectError::Unreachable(
+            pick(
+                "o nome não corresponde a nenhum endereço",
+                "the name does not match any address",
+            )
+            .into(),
+        )
     }))
 }
 
@@ -122,10 +151,15 @@ async fn open_shell(
     handle: &Handle<ClientHandler>,
     params: &ConnectParams,
 ) -> Result<russh::Channel<Msg>, ConnectError> {
-    let mut channel = handle
-        .channel_open_session()
-        .await
-        .map_err(|_| ConnectError::Protocol("o equipamento não abriu a sessão".into()))?;
+    let mut channel = handle.channel_open_session().await.map_err(|_| {
+        ConnectError::Protocol(
+            pick(
+                "o equipamento não abriu a sessão",
+                "the device did not open the session",
+            )
+            .into(),
+        )
+    })?;
     channel
         .request_pty(
             true,
@@ -137,13 +171,34 @@ async fn open_shell(
             &[],
         )
         .await
-        .map_err(|_| ConnectError::Protocol("falha ao pedir o terminal (PTY)".into()))?;
-    expect_reply(&mut channel, "o equipamento recusou o terminal (PTY)").await?;
-    channel
-        .request_shell(true)
-        .await
-        .map_err(|_| ConnectError::Protocol("falha ao pedir o shell".into()))?;
-    expect_reply(&mut channel, "o equipamento recusou abrir o shell").await?;
+        .map_err(|_| {
+            ConnectError::Protocol(
+                pick(
+                    "falha ao pedir o terminal (PTY)",
+                    "failed to request the terminal (PTY)",
+                )
+                .into(),
+            )
+        })?;
+    expect_reply(
+        &mut channel,
+        pick(
+            "o equipamento recusou o terminal (PTY)",
+            "the device refused the terminal (PTY)",
+        ),
+    )
+    .await?;
+    channel.request_shell(true).await.map_err(|_| {
+        ConnectError::Protocol(pick("falha ao pedir o shell", "failed to request the shell").into())
+    })?;
+    expect_reply(
+        &mut channel,
+        pick(
+            "o equipamento recusou abrir o shell",
+            "the device refused to open the shell",
+        ),
+    )
+    .await?;
     Ok(channel)
 }
 
@@ -157,7 +212,11 @@ async fn expect_reply(
             Some(ChannelMsg::Failure) => return Err(ConnectError::Protocol(refused.to_owned())),
             Some(ChannelMsg::Close | ChannelMsg::Eof) | None => {
                 return Err(ConnectError::Protocol(
-                    "o equipamento encerrou a sessão antes de abrir o shell".into(),
+                    pick(
+                        "o equipamento encerrou a sessão antes de abrir o shell",
+                        "the device closed the session before opening the shell",
+                    )
+                    .into(),
                 ));
             }
             Some(_) => {}

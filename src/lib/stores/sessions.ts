@@ -3,6 +3,8 @@ import { get, writable } from "svelte/store";
 
 import type { Device, SessionAnswer, SessionEvent } from "../api/types";
 import { cycle, reorder, type TabState } from "../domain/terminal";
+import { tr } from "../i18n";
+import { pick } from "../i18n/plural";
 import { TerminalSession } from "../terminal/session";
 import { askConfirm } from "./dialogs";
 import { inventory, settings } from "./inventory";
@@ -59,7 +61,11 @@ function onEvent(key: number, event: SessionEvent) {
       patch(key, {
         state: "reconnecting",
         connectedAt: null,
-        message: `${event.reason}. Tentativa ${event.attempt} em ${event.delaySecs} s`,
+        message: tr("{reason}. Tentativa {attempt} em {delay} s", {
+          reason: event.reason,
+          attempt: event.attempt,
+          delay: event.delaySecs,
+        }),
         failed: true,
       });
       break;
@@ -147,9 +153,9 @@ export async function closeTab(key: number) {
   if (!tab) return;
   if (tab.state === "connected") {
     const confirmed = await askConfirm({
-      title: "Fechar sessão",
-      message: `A conexão com "${tab.title}" está ativa e será encerrada.`,
-      confirmLabel: "Fechar sessão",
+      title: tr("Fechar sessão"),
+      message: tr('A conexão com "{name}" está ativa e será encerrada.', { name: tab.title }),
+      confirmLabel: tr("Fechar sessão"),
       danger: true,
     });
     if (!confirmed) return;
@@ -162,9 +168,11 @@ export async function closeOthers(key: number) {
   const active = others.filter((t) => t.state === "connected").length;
   if (active > 0) {
     const confirmed = await askConfirm({
-      title: "Fechar as outras abas",
-      message: `${active} sessão(ões) ativa(s) será(ão) encerrada(s).`,
-      confirmLabel: "Fechar",
+      title: tr("Fechar as outras abas"),
+      message: tr(pick(active, "{n} sessão ativa será encerrada.", "{n} sessões ativas serão encerradas."), {
+        n: active,
+      }),
+      confirmLabel: tr("Fechar"),
       danger: true,
     });
     if (!confirmed) return;

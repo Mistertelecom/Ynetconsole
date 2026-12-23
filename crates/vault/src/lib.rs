@@ -5,14 +5,14 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use thiserror::Error;
-use ynetconsole_core::Secret;
+use ynetconsole_core::{Secret, tr};
 
 mod os;
 
 pub use os::OsVault;
 
 #[derive(Debug, Error)]
-#[error("cofre de senhas do sistema indisponível: {0}")]
+#[error("{}", tr!("cofre de senhas do sistema indisponível: {e}", "system password vault unavailable: {e}", e = .0))]
 pub struct VaultError(pub String);
 
 /// Operações bloqueantes: chame fora do executor assíncrono.
@@ -62,6 +62,6 @@ impl SecretStore for MemoryVault {
     }
 
     fn description(&self) -> &'static str {
-        "Memória (somente testes)"
+        ynetconsole_core::pick("Memória (somente testes)", "Memory (tests only)")
     }
 }

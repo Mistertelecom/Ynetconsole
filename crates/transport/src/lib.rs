@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use thiserror::Error;
 use tokio::sync::{mpsc, oneshot};
-use ynetconsole_core::Secret;
+use ynetconsole_core::{Secret, pick, tr};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TerminalSize {
@@ -119,24 +119,37 @@ pub const LINK_BUFFER: usize = 32;
 /// Falhas ao abrir a conexão. As mensagens são mostradas ao usuário.
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum ConnectError {
-    #[error("Tempo esgotado ao conectar")]
+    #[error("{}", pick("Tempo esgotado ao conectar", "Timed out while connecting"))]
     Timeout,
-    #[error("Não foi possível conectar: {0}")]
+    #[error("{}", tr!("Não foi possível conectar: {e}", "Could not connect: {e}", e = .0))]
     Unreachable(String),
-    #[error("Usuário ou senha recusados pelo equipamento")]
-    AuthFailed,
     #[error(
-        "A chave do servidor mudou (registrada {expected}, apresentada {presented}). \
-         Pode ser outro equipamento ou alguém no meio do caminho. Se a troca foi \
-         intencional, apague a chave antiga em Ajustes."
+        "{}",
+        pick(
+            "Usuário ou senha recusados pelo equipamento",
+            "Username or password refused by the device"
+        )
     )]
+    AuthFailed,
+    #[error("{}", tr!(
+        "A chave do servidor mudou (registrada {expected}, apresentada {presented}). Pode ser outro equipamento ou alguém no meio do caminho. Se a troca foi intencional, apague a chave antiga em Ajustes.",
+        "The server key changed (registered {expected}, presented {presented}). It may be a different device or someone in the middle. If the change was intentional, delete the old key in Settings.",
+        expected = expected,
+        presented = presented
+    ))]
     HostKeyChanged { expected: String, presented: String },
-    #[error("Chave do servidor não registrada e este dispositivo só aceita chaves conhecidas")]
+    #[error(
+        "{}",
+        pick(
+            "Chave do servidor não registrada e este dispositivo só aceita chaves conhecidas",
+            "Server key not registered and this device only accepts known keys"
+        )
+    )]
     HostKeyUnknown,
-    #[error("Conexão cancelada")]
+    #[error("{}", pick("Conexão cancelada", "Connection cancelled"))]
     Cancelled,
-    #[error("Chave privada: {0}")]
+    #[error("{}", tr!("Chave privada: {e}", "Private key: {e}", e = .0))]
     KeyFile(String),
-    #[error("Falha no protocolo: {0}")]
+    #[error("{}", tr!("Falha no protocolo: {e}", "Protocol failure: {e}", e = .0))]
     Protocol(String),
 }

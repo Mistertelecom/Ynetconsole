@@ -4,13 +4,13 @@ Gerado por `python scripts/dependency-licenses.py` a partir de
 `cargo metadata --format-version 1` (grafo resolvido, todos os alvos).
 Não edite à mão: rode o script de novo depois de mudar `Cargo.lock`.
 
-Total: 630 pacotes de terceiros.
+Total: 631 pacotes de terceiros.
 
 ## Resumo por licença
 
 | Licença | Pacotes |
 | --- | --- |
-| `MIT OR Apache-2.0` | 269 |
+| `MIT OR Apache-2.0` | 270 |
 | `MIT` | 143 |
 | `Apache-2.0 OR MIT` | 91 |
 | `MIT/Apache-2.0` | 19 |
@@ -502,6 +502,7 @@ Total: 630 pacotes de terceiros.
 | syn | 3.0.10 | `MIT OR Apache-2.0` |
 | sync_wrapper | 1.0.3 | `Apache-2.0` |
 | synstructure | 0.14.0 | `MIT` |
+| sys-locale | 0.3.2 | `MIT OR Apache-2.0` |
 | system-deps | 7.0.8 | `MIT OR Apache-2.0` |
 | system-deps | 9.0.1 | `MIT OR Apache-2.0` |
 | tao | 0.38.0 | `Apache-2.0` |

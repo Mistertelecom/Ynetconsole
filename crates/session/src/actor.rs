@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use tokio::sync::{Semaphore, mpsc, oneshot, watch};
 use tokio::time::{Instant, sleep, sleep_until};
-use ynetconsole_core::{AuthMethod, HostKeyPolicy, Protocol};
+use ynetconsole_core::{AuthMethod, HostKeyPolicy, Protocol, pick, tr};
 use ynetconsole_manager::{ConnectionSpec, Manager};
 use ynetconsole_transport::{
     Auth, CloseReason, Command, ConnectError, ConnectParams, Event, Link, Question, TerminalSize,
@@ -48,7 +48,7 @@ pub(crate) async fn run(mut actor: Actor, first: ConnectionSpec, mut stop: onesh
     if closed_by_user {
         finish(&actor.manager, history.take(), "closed", None).await;
         actor.sink.event(SessionEvent::Closed {
-            message: "Sessão encerrada".into(),
+            message: pick("Sessão encerrada", "Session closed").into(),
             failed: false,
         });
     }
@@ -121,8 +121,15 @@ async fn lifecycle(
             CloseReason::Remote { exit_status } => {
                 finish(&actor.manager, history.take(), "closed", None).await;
                 let message = match exit_status {
-                    Some(0) | None => "Conexão encerrada pelo equipamento".to_owned(),
-                    Some(code) => format!("Conexão encerrada pelo equipamento (código {code})"),
+                    Some(0) | None => pick(
+                        "Conexão encerrada pelo equipamento",
+                        "Connection closed by the device",
+                    )
+                    .to_owned(),
+                    Some(code) => tr!(
+                        "Conexão encerrada pelo equipamento (código {code})",
+                        "Connection closed by the device (code {code})"
+                    ),
                 };
                 return closed(actor, message, false);
             }
@@ -315,7 +322,7 @@ async fn pump(actor: &mut Actor, mut link: Link, mut charset: Charset) -> CloseR
                 }
                 None => {
                     flush(actor, &mut batch, &mut flush_at);
-                    return CloseReason::Lost("A conexão foi interrompida".into());
+                    return CloseReason::Lost(pick("A conexão foi interrompida", "The connection was interrupted").into());
                 }
             },
             () = actor.shared.credit.freed.notified(), if !reading => {}

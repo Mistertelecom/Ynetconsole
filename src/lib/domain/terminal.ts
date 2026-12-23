@@ -1,9 +1,10 @@
 // Regras do terminal que não dependem de tela.
+import type { Key } from "../i18n";
 
 /** Estado de uma aba. */
 export type TabState = "connecting" | "connected" | "reconnecting" | "closed";
 
-export const STATE_LABELS: Record<TabState, string> = {
+export const STATE_LABELS: Record<TabState, Key> = {
   connecting: "Conectando",
   connected: "Conectado",
   reconnecting: "Reconectando",

@@ -1,4 +1,4 @@
-use ynetconsole_core::{AuthMethod, CoreError, Device, DeviceInput, Protocol};
+use ynetconsole_core::{AuthMethod, CoreError, Device, DeviceInput, Protocol, pick};
 use ynetconsole_db::{SqliteConnection, credentials, devices, groups};
 
 use crate::{Manager, Result, SecretChange, new_id, now_ms};
@@ -12,17 +12,32 @@ async fn resolve_references(conn: &mut SqliteConnection, input: &mut DeviceInput
     if let Some(group_id) = &input.group_id {
         let known = groups::list(conn).await?.iter().any(|g| &g.id == group_id);
         if !known {
-            return Err(CoreError::validation("groupId", "Grupo não existe mais").into());
+            return Err(CoreError::validation(
+                "groupId",
+                pick("Grupo não existe mais", "The group no longer exists"),
+            )
+            .into());
         }
     }
     if let Some(credential_id) = &input.credential_id {
         let credential = credentials::get(conn, credential_id)
             .await?
-            .ok_or_else(|| CoreError::validation("credentialId", "Credencial não existe mais"))?;
+            .ok_or_else(|| {
+                CoreError::validation(
+                    "credentialId",
+                    pick(
+                        "Credencial não existe mais",
+                        "The credential no longer exists",
+                    ),
+                )
+            })?;
         if input.protocol == Protocol::Telnet && credential.auth_method == AuthMethod::PrivateKey {
             return Err(CoreError::validation(
                 "credentialId",
-                "Telnet não usa chave privada: escolha uma credencial de senha",
+                pick(
+                    "Telnet não usa chave privada: escolha uma credencial de senha",
+                    "Telnet does not use a private key: choose a password credential",
+                ),
             )
             .into());
         }
@@ -96,7 +111,7 @@ impl Manager {
         let mut tx = self.db.write().await?;
         let source = existing(&mut tx, id).await?;
 
-        let suffix = " (cópia)";
+        let suffix = pick(" (cópia)", " (copy)");
         let mut name: String = source
             .name
             .chars()

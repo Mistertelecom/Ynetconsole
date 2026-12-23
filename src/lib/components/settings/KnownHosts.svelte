@@ -4,6 +4,7 @@
 
   import { api, asCommandError } from "../../api/client";
   import type { KnownHost } from "../../api/types";
+  import { t } from "../../i18n";
   import { askConfirm } from "../../stores/dialogs";
   import { notify } from "../../stores/toasts";
 
@@ -20,9 +21,12 @@
 
   async function forget(entry: KnownHost) {
     const confirmed = await askConfirm({
-      title: "Esquecer chave do servidor",
-      message: `A chave de ${entry.host}:${entry.port} será apagada. Na próxima conexão você vai conferir a nova.`,
-      confirmLabel: "Esquecer",
+      title: $t("Esquecer chave do servidor"),
+      message: $t("A chave de {host}:{port} será apagada. Na próxima conexão você vai conferir a nova.", {
+        host: entry.host,
+        port: entry.port,
+      }),
+      confirmLabel: $t("Esquecer"),
       danger: true,
     });
     if (!confirmed) return;
@@ -36,7 +40,7 @@
 </script>
 
 <section>
-  <h3 class="section-title border-b border-line pb-1">Chaves de servidores SSH</h3>
+  <h3 class="section-title border-b border-line pb-1">{$t("Chaves de servidores SSH")}</h3>
   {#each hosts as entry (`${entry.host}:${entry.port}`)}
     <div class="flex items-center gap-3 border-b border-line/60 py-1.5">
       <div class="min-w-0 flex-1">
@@ -45,11 +49,11 @@
           {entry.algorithm} {entry.fingerprint}
         </p>
       </div>
-      <button type="button" class="icon-btn" aria-label="Esquecer a chave de {entry.host}" title="Esquecer" onclick={() => forget(entry)}>
+      <button type="button" class="icon-btn" aria-label={$t("Esquecer a chave de {host}", { host: entry.host })} title={$t("Esquecer")} onclick={() => forget(entry)}>
         <Trash2 size={14} />
       </button>
     </div>
   {:else}
-    <p class="mt-2 text-faint">Nenhuma chave registrada. Elas aparecem na primeira conexão SSH.</p>
+    <p class="mt-2 text-faint">{$t("Nenhuma chave registrada. Elas aparecem na primeira conexão SSH.")}</p>
   {/each}
 </section>

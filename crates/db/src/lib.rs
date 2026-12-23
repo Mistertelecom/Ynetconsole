@@ -8,6 +8,7 @@ use std::time::Duration;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous};
 use sqlx::{Sqlite, SqlitePool, Transaction};
 use thiserror::Error;
+use ynetconsole_core::tr;
 
 pub mod backup;
 pub mod credentials;
@@ -23,9 +24,9 @@ pub use sqlx::SqliteConnection;
 pub enum DbError {
     #[error(transparent)]
     Sqlx(#[from] sqlx::Error),
-    #[error("falha ao atualizar o banco: {0}")]
+    #[error("{}", tr!("falha ao atualizar o banco: {e}", "failed to update the database: {e}", e = .0))]
     Migrate(#[from] sqlx::migrate::MigrateError),
-    #[error("valor inválido no banco: {0}")]
+    #[error("{}", tr!("valor inválido no banco: {e}", "invalid value in the database: {e}", e = .0))]
     Corrupt(&'static str),
 }
 

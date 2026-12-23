@@ -6,6 +6,7 @@
   import SquareTerminal from "@lucide/svelte/icons/square-terminal";
   import Star from "@lucide/svelte/icons/star";
 
+  import { t } from "../../i18n";
   import { tabs } from "../../stores/sessions";
   import { selection, view, type View } from "../../stores/ui";
 
@@ -24,7 +25,7 @@
   }
 </script>
 
-<nav class="flex w-[72px] flex-none flex-col gap-1 border-r border-line bg-rail px-1 py-2" aria-label="Seções">
+<nav class="flex w-[72px] flex-none flex-col gap-1 border-r border-line bg-rail px-1 py-2" aria-label={$t("Seções")}>
   {#snippet item(entry: (typeof top)[number] | (typeof bottom)[number])}
     {@const active = $view === entry.id}
     <button
@@ -35,7 +36,7 @@
       onclick={() => open(entry.id)}
     >
       <entry.icon size={18} strokeWidth={1.75} />
-      {entry.label}
+      {$t(entry.label)}
       {#if entry.id === "terminal" && $tabs.length}
         <span class="absolute top-1 right-2 rounded-full bg-accent-soft px-1 text-[10px] text-ink tabular-nums">{$tabs.length}</span>
       {/if}

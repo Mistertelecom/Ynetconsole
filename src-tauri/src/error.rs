@@ -1,5 +1,5 @@
 use serde::Serialize;
-use ynetconsole_core::CoreError;
+use ynetconsole_core::{CoreError, pick};
 use ynetconsole_manager::ManagerError;
 use ynetconsole_session::SessionError;
 
@@ -45,11 +45,23 @@ impl From<ManagerError> for CommandError {
             }
             ManagerError::Db(e) => {
                 tracing::error!(error = %e, "banco de dados");
-                Self::new("database", "Falha no banco de dados. Detalhes no log.")
+                Self::new(
+                    "database",
+                    pick(
+                        "Falha no banco de dados. Detalhes no log.",
+                        "Database failure. Details in the log.",
+                    ),
+                )
             }
             ManagerError::Internal(e) => {
                 tracing::error!(error = %e, "falha interna");
-                Self::new("internal", "Falha interna. Detalhes no log.")
+                Self::new(
+                    "internal",
+                    pick(
+                        "Falha interna. Detalhes no log.",
+                        "Internal failure. Details in the log.",
+                    ),
+                )
             }
         }
     }

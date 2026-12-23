@@ -1,4 +1,4 @@
-use ynetconsole_core::{AuthMethod, CoreError, Credential, CredentialInput, Protocol};
+use ynetconsole_core::{AuthMethod, CoreError, Credential, CredentialInput, Protocol, pick, tr};
 use ynetconsole_db::{SqliteConnection, credentials, devices};
 
 use crate::{Manager, Result, SecretChange, new_id, now_ms};
@@ -43,7 +43,10 @@ impl Manager {
             if telnet {
                 return Err(CoreError::validation(
                     "authMethod",
-                    "Há dispositivos Telnet usando esta credencial, e Telnet só usa senha",
+                    pick(
+                        "Há dispositivos Telnet usando esta credencial, e Telnet só usa senha",
+                        "There are Telnet devices using this credential, and Telnet only uses passwords",
+                    ),
                 )
                 .into());
             }
@@ -76,9 +79,10 @@ impl Manager {
         let mut tx = self.db.write().await?;
         let credential = existing(&mut tx, id).await?;
         if credential.device_count > 0 {
-            return Err(CoreError::Conflict(format!(
-                "Credencial em uso por {} dispositivo(s). Troque o acesso deles antes de excluir.",
-                credential.device_count
+            return Err(CoreError::Conflict(tr!(
+                "Credencial em uso por {n} dispositivo(s). Troque o acesso deles antes de excluir.",
+                "Credential in use by {n} device(s). Change their access before deleting.",
+                n = credential.device_count
             ))
             .into());
         }

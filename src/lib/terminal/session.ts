@@ -9,6 +9,8 @@ import { Terminal } from "@xterm/xterm";
 import { api, asCommandError } from "../api/client";
 import type { SessionAnswer, SessionEvent, Settings } from "../api/types";
 import { isMultiline, isWebLink, lineCount } from "../domain/terminal";
+import { tr } from "../i18n";
+import { pick } from "../i18n/plural";
 import { askConfirm } from "../stores/dialogs";
 import { notify } from "../stores/toasts";
 import { Highlighter } from "./highlighter";
@@ -211,7 +213,7 @@ export class TerminalSession {
       await api.copyText(text);
       if (clear) this.term.clearSelection();
     } catch {
-      notify("Não foi possível acessar a área de transferência", "error");
+      notify(tr("Não foi possível acessar a área de transferência"), "error");
     }
   }
 
@@ -219,19 +221,20 @@ export class TerminalSession {
     try {
       await this.paste((await api.pasteText()) ?? "");
     } catch {
-      notify("Não foi possível ler a área de transferência", "error");
+      notify(tr("Não foi possível ler a área de transferência"), "error");
     }
   }
 
   private async paste(text: string) {
     if (!text) return;
     if (this.settings.confirmMultilinePaste && isMultiline(text)) {
+      const lines = lineCount(text);
       const preview = text.length > 4000 ? `${text.slice(0, 4000)}\n…` : text;
       const confirmed = await askConfirm({
-        title: `Colar ${lineCount(text)} linha(s) no terminal?`,
-        message: "Cada quebra de linha envia um comando ao equipamento.",
+        title: tr(pick(lines, "Colar {n} linha no terminal?", "Colar {n} linhas no terminal?"), { n: lines }),
+        message: tr("Cada quebra de linha envia um comando ao equipamento."),
         detail: preview.replace(/\r\n?/g, "\n"),
-        confirmLabel: "Colar",
+        confirmLabel: tr("Colar"),
       });
       this.focus();
       if (!confirmed) return;

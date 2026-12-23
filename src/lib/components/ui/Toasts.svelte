@@ -3,6 +3,7 @@
   import CircleCheck from "@lucide/svelte/icons/circle-check";
   import X from "@lucide/svelte/icons/x";
 
+  import { t } from "../../i18n";
   import { dismiss, toasts } from "../../stores/toasts";
 </script>
 
@@ -19,7 +20,7 @@
         <CircleCheck size={15} class="mt-0.5 flex-none text-ok" />
       {/if}
       <p class="min-w-0 flex-1 break-words">{toast.message}</p>
-      <button type="button" class="text-faint hover:text-ink" aria-label="Dispensar" onclick={() => dismiss(toast.id)}>
+      <button type="button" class="text-faint hover:text-ink" aria-label={$t("Dispensar")} onclick={() => dismiss(toast.id)}>
         <X size={14} />
       </button>
     </div>

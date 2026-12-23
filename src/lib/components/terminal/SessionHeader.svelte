@@ -4,6 +4,7 @@
   import Search from "@lucide/svelte/icons/search";
 
   import { formatDuration, STATE_LABELS } from "../../domain/terminal";
+  import { t } from "../../i18n";
   import { inventory } from "../../stores/inventory";
   import { duplicateTab, sessionOf, type Tab } from "../../stores/sessions";
 
@@ -36,7 +37,7 @@
   <span
     class="rounded px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wide
       {tab.protocol === 'telnet' ? 'bg-warn/15 text-warn' : 'bg-ok/15 text-ok'}"
-    title={tab.protocol === "telnet" ? "Telnet: sem criptografia" : "SSH: criptografado"}
+    title={tab.protocol === "telnet" ? $t("Telnet: sem criptografia") : $t("SSH: criptografado")}
   >
     {tab.protocol.toUpperCase()}
   </span>
@@ -52,24 +53,24 @@
   <span class="ml-auto flex flex-none items-center gap-1.5 text-[12px] {stateColor}">
     <span class="h-1.5 w-1.5 rounded-full bg-current {tab.state === 'connecting' || tab.state === 'reconnecting' ? 'animate-pulse' : ''}"></span>
     {#if tab.connectedAt !== null}
-      <span class="font-mono" title="Tempo conectado">{formatDuration(now - tab.connectedAt)}</span>
+      <span class="font-mono" title={$t("Tempo conectado")}>{formatDuration(now - tab.connectedAt)}</span>
     {:else}
-      {STATE_LABELS[tab.state]}
+      {$t(STATE_LABELS[tab.state])}
     {/if}
   </span>
 
   <span class="flex flex-none items-center gap-0.5">
-    <button type="button" class="icon-btn" aria-label="Buscar no terminal" title="Buscar (Ctrl+Shift+F)" onclick={onsearch}>
+    <button type="button" class="icon-btn" aria-label={$t("Buscar no terminal")} title={$t("Buscar (Ctrl+Shift+F)")} onclick={onsearch}>
       <Search size={14} />
     </button>
-    <button type="button" class="icon-btn" aria-label="Duplicar sessão" title="Duplicar sessão (Ctrl+Shift+D)" onclick={() => duplicateTab(tab.key)}>
+    <button type="button" class="icon-btn" aria-label={$t("Duplicar sessão")} title={$t("Duplicar sessão (Ctrl+Shift+D)")} onclick={() => duplicateTab(tab.key)}>
       <Copy size={14} />
     </button>
     <button
       type="button"
       class="icon-btn"
-      aria-label="Limpar tela"
-      title="Limpar tela"
+      aria-label={$t("Limpar tela")}
+      title={$t("Limpar tela")}
       onclick={() => {
         sessionOf(tab.key)?.term.clear();
         sessionOf(tab.key)?.focus();

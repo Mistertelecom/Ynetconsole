@@ -3,6 +3,8 @@
 
   import { api, asCommandError } from "../../api/client";
   import type { AuthMethod, Credential } from "../../api/types";
+  import { t } from "../../i18n";
+  import { pick } from "../../i18n/plural";
   import { refresh } from "../../stores/inventory";
   import { notify } from "../../stores/toasts";
   import { credentialEditor } from "../../stores/ui";
@@ -43,7 +45,7 @@
       else await api.createCredential(input);
       await refresh();
       close();
-      notify(current ? "Credencial atualizada" : "Credencial criada");
+      notify(current ? $t("Credencial atualizada") : $t("Credencial criada"));
     } catch (error) {
       const { message, field } = asCommandError(error);
       if (field) errors = { [field]: message };
@@ -54,23 +56,23 @@
   }
 </script>
 
-<Dialog title={current ? "Editar credencial" : "Nova credencial"} onclose={close} onsubmit={save}>
+<Dialog title={current ? $t("Editar credencial") : $t("Nova credencial")} onclose={close} onsubmit={save}>
   <div class="flex flex-col gap-3">
-    <Field label="Nome da credencial" error={errors.name} hint="Ex.: NOC roteadores, suporte OLTs">
+    <Field label={$t("Nome da credencial")} error={errors.name} hint={$t("Ex.: NOC roteadores, suporte OLTs")}>
       {#snippet children(invalid)}
         <input class="input" data-autofocus bind:value={draft.name} aria-invalid={invalid} maxlength="64" autocomplete="off" />
       {/snippet}
     </Field>
-    <Field label="Usuário" error={errors.username}>
+    <Field label={$t("Usuário")} error={errors.username}>
       {#snippet children(invalid)}
         <input class="input font-mono" bind:value={draft.username} aria-invalid={invalid} spellcheck="false" autocomplete="off" />
       {/snippet}
     </Field>
-    <Field label="Autenticação" error={errors.authMethod}>
+    <Field label={$t("Autenticação")} error={errors.authMethod}>
       {#snippet children(invalid)}
         <select class="input" bind:value={draft.authMethod} aria-invalid={invalid} onchange={() => (draft.clearPassword = false)}>
-          <option value="password">Senha</option>
-          <option value="private_key">Chave privada SSH</option>
+          <option value="password">{$t("Senha")}</option>
+          <option value="private_key">{$t("Chave privada SSH")}</option>
         </select>
       {/snippet}
     </Field>
@@ -84,16 +86,22 @@
     />
     {#if current && current.deviceCount > 0}
       <p class="text-dim">
-        Usada por {current.deviceCount}
-        {current.deviceCount === 1 ? "dispositivo" : "dispositivos"}: a mudança vale para todos.
+        {$t(
+          pick(
+            current.deviceCount,
+            "Usada por {n} dispositivo: a mudança vale para todos.",
+            "Usada por {n} dispositivos: a mudança vale para todos.",
+          ),
+          { n: current.deviceCount },
+        )}
       </p>
     {/if}
     {#if failure}<p class="text-err" role="alert">{failure}</p>{/if}
   </div>
   {#snippet footer()}
-    <button type="button" class="btn" onclick={close}>Cancelar</button>
+    <button type="button" class="btn" onclick={close}>{$t("Cancelar")}</button>
     <button type="submit" class="btn btn-primary" disabled={saving}>
-      {saving ? "Salvando…" : "Salvar"}
+      {saving ? $t("Salvando…") : $t("Salvar")}
     </button>
   {/snippet}
 </Dialog>

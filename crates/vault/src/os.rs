@@ -1,18 +1,27 @@
 use std::sync::Arc;
 
 use keyring_core::{CredentialStore, Entry, Error};
-use ynetconsole_core::Secret;
+use ynetconsole_core::{Secret, pick};
 
 use crate::{SecretStore, VaultError};
 
 const SERVICE: &str = "ynetconsole";
 
 #[cfg(windows)]
-const DESCRIPTION: &str = "Gerenciador de Credenciais do Windows";
+fn description() -> &'static str {
+    pick(
+        "Gerenciador de Credenciais do Windows",
+        "Windows Credential Manager",
+    )
+}
 #[cfg(target_os = "macos")]
-const DESCRIPTION: &str = "Keychain do macOS";
+fn description() -> &'static str {
+    pick("Keychain do macOS", "macOS Keychain")
+}
 #[cfg(target_os = "linux")]
-const DESCRIPTION: &str = "Secret Service";
+fn description() -> &'static str {
+    "Secret Service"
+}
 
 pub struct OsVault {
     store: Arc<CredentialStore>,
@@ -75,7 +84,7 @@ impl SecretStore for OsVault {
     }
 
     fn description(&self) -> &'static str {
-        DESCRIPTION
+        description()
     }
 }
 

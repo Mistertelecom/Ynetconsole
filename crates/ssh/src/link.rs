@@ -12,6 +12,8 @@ use russh::{ChannelMsg, ChannelReadHalf, ChannelWriteHalf, Disconnect};
 use tokio::sync::{mpsc, oneshot};
 use ynetconsole_transport::{CloseReason, Command, Event, LINK_BUFFER, Link};
 
+use ynetconsole_core::pick;
+
 use crate::error::lost_message;
 use crate::handler::{ClientHandler, LostReason};
 
@@ -120,7 +122,11 @@ async fn lost_reason(handle: &mut Handle<ClientHandler>, lost: &LostReason) -> S
     }
     match result {
         Ok(Err(crate::error::HandlerError::Russh(error))) => capitalize(lost_message(&error)),
-        _ => "A conexão com o equipamento foi perdida".to_owned(),
+        _ => pick(
+            "A conexão com o equipamento foi perdida",
+            "The connection to the device was lost",
+        )
+        .to_owned(),
     }
 }
 

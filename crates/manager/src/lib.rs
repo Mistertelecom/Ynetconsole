@@ -6,7 +6,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::Serialize;
 use thiserror::Error;
 use tokio::sync::Mutex;
-use ynetconsole_core::{CoreError, Credential, Device, Group, Secret, Settings};
+use ynetconsole_core::{CoreError, Credential, Device, Group, Secret, Settings, pick, tr};
 use ynetconsole_db::{
     Database, DbError, SqliteConnection, Tx, credentials, devices, groups, settings,
 };
@@ -33,7 +33,7 @@ pub enum ManagerError {
     Db(DbError),
     #[error(transparent)]
     Vault(#[from] VaultError),
-    #[error("falha interna: {0}")]
+    #[error("{}", tr!("falha interna: {e}", "internal error: {e}", e = .0))]
     Internal(String),
 }
 
@@ -41,7 +41,11 @@ impl From<DbError> for ManagerError {
     fn from(error: DbError) -> Self {
         if error.is_unique_violation() {
             Self::Core(CoreError::Conflict(
-                "Já existe um item com esse nome".into(),
+                pick(
+                    "Já existe um item com esse nome",
+                    "An item with that name already exists",
+                )
+                .into(),
             ))
         } else {
             Self::Db(error)

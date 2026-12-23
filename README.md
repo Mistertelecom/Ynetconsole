@@ -11,7 +11,7 @@
     <a href="https://github.com/Mistertelecom/Ynetconsole/actions/workflows/ynetconsole.yml">
       <img alt="CI Status" src="https://github.com/Mistertelecom/Ynetconsole/actions/workflows/ynetconsole.yml/badge.svg" />
     </a>
-    <img alt="Version 0.2.0" src="https://img.shields.io/badge/version-0.2.0-93b4f5?style=flat-square" />
+    <img alt="Version 0.3.0" src="https://img.shields.io/badge/version-0.3.0-93b4f5?style=flat-square" />
     <img alt="Rust 10 crates" src="https://img.shields.io/badge/Rust-10_crates-b7410e?style=flat-square" />
     <img alt="Tauri 2 Desktop" src="https://img.shields.io/badge/Desktop-Tauri_2-24c8db?style=flat-square" />
     <a href="LICENSE">
@@ -31,7 +31,8 @@
 
 > [!NOTE]
 > Ynetconsole runs on **Windows and Linux**; macOS is not supported for now.
-> The interface is in Brazilian Portuguese. Connections were tested against lab servers (the project's
+> The interface is available in **English and Brazilian Portuguese**: it follows the system language and
+> can be changed in **Settings**. Connections were tested against lab servers (the project's
 > own and [AsyncSSH](https://github.com/ronf/asyncssh)), **not yet against physical network equipment**.
 
 ## Visual Tour
@@ -56,7 +57,7 @@
 
 - **SSH** with password, `keyboard-interactive` or private key (OpenSSH, PEM, PPK, with passphrase).
 - **Host keys are always checked:** you confirm the fingerprint the first time, and a changed key blocks
-  the connection until you remove the old one in **Ajustes**.
+  the connection until you remove the old one in **Settings**.
 - **Old equipment:** SHA-1 key exchange, CBC ciphers and `ssh-rsa` are off by default and enabled per device.
 - **Telnet** with option negotiation (terminal type, window size, echo), Latin-1 or UTF-8, and automatic
   login when the device has a saved password.
@@ -166,12 +167,12 @@ A lab SSH server for manual tests: `cargo run -p ynetconsole-testserver -- --ssh
 
 Everything lives in `%APPDATA%\br.ynetconsole.desktop` on Windows and
 `~/.local/share/br.ynetconsole.desktop` on Linux: the `ynetconsole.db` database and the `logs` folder
-(7 days). The **Ajustes** screen shows the paths in use.
+(7 days). The **Settings** screen shows the paths in use.
 
 To use another folder (testing, separate profile), set `YNETCONSOLE_DATA_DIR` before launching. The
 folder changes, but the vault is still the one of the OS user.
 
-**Ajustes** also exports and imports the inventory (JSON or CSV) and backs up or restores the database.
+**Settings** also exports and imports the inventory (JSON or CSV) and backs up or restores the database.
 A restore is applied on the next start (and can be canceled until then), and the previous database is kept beside it. Passwords do not
 travel with any of these files, because they live in the vault.
 

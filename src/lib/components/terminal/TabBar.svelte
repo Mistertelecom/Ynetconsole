@@ -2,6 +2,7 @@
   import X from "@lucide/svelte/icons/x";
 
   import { STATE_LABELS } from "../../domain/terminal";
+  import { t } from "../../i18n";
   import { openMenu } from "../../stores/dialogs";
   import { inventory } from "../../stores/inventory";
   import {
@@ -28,15 +29,15 @@
 
   function menu(event: MouseEvent, tab: Tab) {
     openMenu(event, [
-      { label: "Duplicar aba", run: () => duplicateTab(tab.key) },
-      { label: "Reconectar", run: () => reconnect(tab.key) },
-      { label: "Fechar as outras", run: () => void closeOthers(tab.key), separator: true },
-      { label: "Fechar", run: () => void closeTab(tab.key), danger: true },
+      { label: $t("Duplicar aba"), run: () => duplicateTab(tab.key) },
+      { label: $t("Reconectar"), run: () => reconnect(tab.key) },
+      { label: $t("Fechar as outras"), run: () => void closeOthers(tab.key), separator: true },
+      { label: $t("Fechar"), run: () => void closeTab(tab.key), danger: true },
     ]);
   }
 </script>
 
-<div class="flex h-10 flex-none items-stretch overflow-x-auto border-b border-line bg-rail" role="tablist" aria-label="Sessões">
+<div class="flex h-10 flex-none items-stretch overflow-x-auto border-b border-line bg-rail" role="tablist" aria-label={$t("Sessões")}>
   {#each $tabs as tab (tab.key)}
     {@const selected = tab.key === $activeTab}
     <div
@@ -60,7 +61,7 @@
         role="tab"
         aria-selected={selected}
         class="flex h-full min-w-0 flex-1 items-center gap-2 text-left"
-        title="{tab.title} · {STATE_LABELS[tab.state]}"
+        title="{tab.title} · {$t(STATE_LABELS[tab.state])}"
         onclick={() => {
           activate(tab.key);
           // Clicar na aba já ativa também devolve o teclado ao equipamento.
@@ -79,7 +80,7 @@
       <button
         type="button"
         class="icon-btn !h-5 !w-5 {selected ? '' : 'invisible group-hover:visible'}"
-        aria-label="Fechar {tab.title}"
+        aria-label={$t("Fechar {name}", { name: tab.title })}
         onclick={() => closeTab(tab.key)}
       >
         <X size={13} />

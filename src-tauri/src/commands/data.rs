@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt as _;
+use ynetconsole_core::{pick, tr};
 use ynetconsole_manager::ImportSummary;
 
 use crate::error::{CommandError, CommandResult};
@@ -24,14 +25,15 @@ pub enum ExportFormat {
 
 fn chosen(path: Option<tauri_plugin_dialog::FilePath>) -> CommandResult<Option<PathBuf>> {
     path.map(|p| {
-        p.into_path()
-            .map_err(|_| CommandError::invalid("Caminho de arquivo inválido"))
+        p.into_path().map_err(|_| {
+            CommandError::invalid(pick("Caminho de arquivo inválido", "Invalid file path"))
+        })
     })
     .transpose()
 }
 
 fn file_error(error: std::io::Error) -> CommandError {
-    CommandError::invalid(format!("Falha no arquivo: {error}"))
+    CommandError::invalid(tr!("Falha no arquivo: {error}", "File error: {error}"))
 }
 
 /// Grava ao lado e só então troca: um erro no meio não destrói o arquivo que já
@@ -57,12 +59,15 @@ pub async fn data_export(
     let manager = state.manager()?;
     let (name, extension) = match format {
         ExportFormat::Json => ("ynetconsole.json", "json"),
-        ExportFormat::Csv => ("ynetconsole-dispositivos.csv", "csv"),
+        ExportFormat::Csv => (
+            pick("ynetconsole-dispositivos.csv", "ynetconsole-devices.csv"),
+            "csv",
+        ),
     };
     let picked = app
         .dialog()
         .file()
-        .set_title("Exportar")
+        .set_title(pick("Exportar", "Export"))
         .set_file_name(name)
         .add_filter(extension.to_uppercase(), &[extension])
         .blocking_save_file();
@@ -86,8 +91,8 @@ pub async fn data_import(
     let picked = app
         .dialog()
         .file()
-        .set_title("Importar")
-        .add_filter("JSON ou CSV", &["json", "csv"])
+        .set_title(pick("Importar", "Import"))
+        .add_filter(pick("JSON ou CSV", "JSON or CSV"), &["json", "csv"])
         .blocking_pick_file();
     let Some(path) = chosen(picked)? else {
         return Ok(None);
@@ -99,7 +104,10 @@ pub async fn data_import(
         .read_to_end(&mut bytes)
         .map_err(file_error)?;
     if bytes.len() as u64 > MAX_IMPORT {
-        return Err(CommandError::invalid("Arquivo maior que 5 MB"));
+        return Err(CommandError::invalid(pick(
+            "Arquivo maior que 5 MB",
+            "File larger than 5 MB",
+        )));
     }
     let is_csv = path
         .extension()
@@ -121,7 +129,10 @@ fn decode(bytes: Vec<u8>, is_csv: bool) -> CommandResult<String> {
             .decode_without_bom_handling(error.as_bytes())
             .0
             .into_owned()),
-        Err(_) => Err(CommandError::invalid("O arquivo não está em UTF-8")),
+        Err(_) => Err(CommandError::invalid(pick(
+            "O arquivo não está em UTF-8",
+            "The file is not UTF-8",
+        ))),
     }
 }
 
@@ -134,9 +145,12 @@ pub async fn data_backup(
     let picked = app
         .dialog()
         .file()
-        .set_title("Fazer backup do banco")
+        .set_title(pick("Fazer backup do banco", "Back up the database"))
         .set_file_name("ynetconsole-backup.db")
-        .add_filter("Banco do Ynetconsole", &["db"])
+        .add_filter(
+            pick("Banco do Ynetconsole", "Ynetconsole database"),
+            &["db"],
+        )
         .blocking_save_file();
     let Some(path) = chosen(picked)? else {
         return Ok(None);
@@ -152,8 +166,11 @@ pub async fn data_restore(app: AppHandle, state: State<'_, AppState>) -> Command
     let picked = app
         .dialog()
         .file()
-        .set_title("Restaurar um backup")
-        .add_filter("Banco do Ynetconsole", &["db"])
+        .set_title(pick("Restaurar um backup", "Restore a backup"))
+        .add_filter(
+            pick("Banco do Ynetconsole", "Ynetconsole database"),
+            &["db"],
+        )
         .blocking_pick_file();
     let Some(path) = chosen(picked)? else {
         return Ok(false);

@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use thiserror::Error;
 use tokio::sync::{Notify, Semaphore, mpsc, oneshot, watch};
-use ynetconsole_core::Secret;
+use ynetconsole_core::{Secret, pick, tr};
 use ynetconsole_manager::{Manager, ManagerError};
 use ynetconsole_transport::{HostKey, TerminalSize};
 
@@ -25,13 +25,19 @@ const MAX_INPUT: usize = 1024 * 1024;
 pub enum SessionError {
     #[error(transparent)]
     Manager(#[from] ManagerError),
-    #[error("Limite de {MAX_SESSIONS} sessões abertas atingido")]
+    #[error("{}", tr!("Limite de {MAX_SESSIONS} sessões abertas atingido", "Limit of {MAX_SESSIONS} open sessions reached"))]
     Limit,
-    #[error("Sessão encerrada")]
+    #[error("{}", pick("Sessão encerrada", "Session closed"))]
     Gone,
-    #[error("Texto grande demais para enviar de uma vez")]
+    #[error(
+        "{}",
+        pick(
+            "Texto grande demais para enviar de uma vez",
+            "Text too large to send at once"
+        )
+    )]
     TooLarge,
-    #[error("Tamanho de terminal inválido")]
+    #[error("{}", pick("Tamanho de terminal inválido", "Invalid terminal size"))]
     Size,
 }
 

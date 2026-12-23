@@ -3,6 +3,8 @@
   import X from "@lucide/svelte/icons/x";
   import { onMount, type Snippet } from "svelte";
 
+  import { t } from "../../i18n";
+
   let {
     title,
     drawer = false,
@@ -65,7 +67,7 @@
   >
     <header class="flex h-11 flex-none items-center border-b border-line pr-2 pl-4">
       <h2 id={titleId} class="mr-auto truncate text-sm font-semibold">{title}</h2>
-      <button type="button" class="icon-btn" aria-label="Fechar" onclick={onclose}>
+      <button type="button" class="icon-btn" aria-label={$t("Fechar")} onclick={onclose}>
         <X size={16} />
       </button>
     </header>

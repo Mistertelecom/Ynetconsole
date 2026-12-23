@@ -1,9 +1,11 @@
 <script lang="ts">
+  import { t, type Key } from "../../i18n";
+  import { pick } from "../../i18n/plural";
   import { appInfo, inventory, loadState } from "../../stores/inventory";
 
   const telnet = $derived($inventory.devices.filter((d) => d.protocol === "telnet").length);
   const favorites = $derived($inventory.devices.filter((d) => d.favorite).length);
-  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const plural = (n: number, one: Key, many: Key) => $t(pick(n, one, many), { n });
 </script>
 
 <footer
@@ -17,15 +19,15 @@
           ? 'bg-err'
           : 'bg-warn'}"
     ></span>
-    {$loadState === "ready" ? "Dados carregados" : $loadState === "error" ? "Falha ao abrir os dados" : "Abrindo…"}
+    {$loadState === "ready" ? $t("Dados carregados") : $loadState === "error" ? $t("Falha ao abrir os dados") : $t("Abrindo…")}
   </span>
   {#if $loadState === "ready"}
-    <span>{plural($inventory.devices.length, "dispositivo", "dispositivos")}</span>
-    <span>{plural($inventory.groups.length, "grupo", "grupos")}</span>
-    <span>{plural(favorites, "favorito", "favoritos")}</span>
+    <span>{plural($inventory.devices.length, "{n} dispositivo", "{n} dispositivos")}</span>
+    <span>{plural($inventory.groups.length, "{n} grupo", "{n} grupos")}</span>
+    <span>{plural(favorites, "{n} favorito", "{n} favoritos")}</span>
     {#if telnet}
-      <span class="text-warn" title="Telnet trafega usuário e senha sem criptografia">
-        {telnet} em Telnet, sem criptografia
+      <span class="text-warn" title={$t("Telnet trafega usuário e senha sem criptografia")}>
+        {$t("{n} em Telnet, sem criptografia", { n: telnet })}
       </span>
     {/if}
   {/if}

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use serde::Deserialize;
 use tauri::State;
 use tauri::ipc::{Channel, InvokeBody, InvokeResponseBody, Request};
-use ynetconsole_core::Secret;
+use ynetconsole_core::{Secret, pick};
 use ynetconsole_session::{Answer, SessionEvent, Sink};
 
 use crate::error::{CommandError, CommandResult};
@@ -60,9 +60,14 @@ pub async fn session_input(state: State<'_, AppState>, request: Request<'_>) -> 
         .get("x-session-id")
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.parse().ok())
-        .ok_or_else(|| CommandError::invalid("Sessão não informada"))?;
+        .ok_or_else(|| {
+            CommandError::invalid(pick("Sessão não informada", "Session not provided"))
+        })?;
     let InvokeBody::Raw(bytes) = request.body() else {
-        return Err(CommandError::invalid("Corpo inválido"));
+        return Err(CommandError::invalid(pick(
+            "Corpo inválido",
+            "Invalid body",
+        )));
     };
     Ok(state.sessions()?.send(id, bytes.clone()).await?)
 }

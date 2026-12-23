@@ -6,6 +6,7 @@
   import { onMount } from "svelte";
 
   import { STATE_LABELS } from "../../domain/terminal";
+  import { t } from "../../i18n";
   import { openMenu } from "../../stores/dialogs";
   import { closeSearch, closeTab, openSearch, reconnect, sessionOf, type Tab } from "../../stores/sessions";
   import { TERMINAL_BACKGROUND } from "../../terminal/theme";
@@ -70,11 +71,11 @@
     const current = session();
     if (!current) return;
     openMenu(event, [
-      { label: "Copiar", run: () => void current.copy(true) },
-      { label: "Colar", run: () => void current.pasteClipboard() },
-      { label: "Selecionar tudo", run: () => current.term.selectAll() },
-      { label: "Limpar tela", run: () => current.term.clear() },
-      { label: "Fechar aba", run: () => void closeTab(tab.key), danger: true, separator: true },
+      { label: $t("Copiar"), run: () => void current.copy(true) },
+      { label: $t("Colar"), run: () => void current.pasteClipboard() },
+      { label: $t("Selecionar tudo"), run: () => current.term.selectAll() },
+      { label: $t("Limpar tela"), run: () => current.term.clear() },
+      { label: $t("Fechar aba"), run: () => void closeTab(tab.key), danger: true, separator: true },
     ]);
   }
 </script>
@@ -93,29 +94,29 @@
         bind:this={searchInput}
         bind:value={term}
         class="input !h-7 !w-56 font-mono"
-        placeholder="Buscar no terminal"
-        aria-label="Buscar no terminal"
+        placeholder={$t("Buscar no terminal")}
+        aria-label={$t("Buscar no terminal")}
         oninput={() => session()?.search.findNext(term, { ...options, incremental: true })}
         onkeydown={(e) => {
           if (e.key === "Enter") find(e.shiftKey);
           else if (e.key === "Escape") endSearch();
         }}
       />
-      <button type="button" class="icon-btn" aria-label="Anterior" title="Anterior" onclick={() => find(true)}><ChevronUp size={14} /></button>
-      <button type="button" class="icon-btn" aria-label="Próximo" title="Próximo" onclick={() => find(false)}><ChevronDown size={14} /></button>
-      <button type="button" class="icon-btn" aria-label="Fechar busca" title="Fechar busca" onclick={endSearch}><X size={14} /></button>
+      <button type="button" class="icon-btn" aria-label={$t("Anterior")} title={$t("Anterior")} onclick={() => find(true)}><ChevronUp size={14} /></button>
+      <button type="button" class="icon-btn" aria-label={$t("Próximo")} title={$t("Próximo")} onclick={() => find(false)}><ChevronDown size={14} /></button>
+      <button type="button" class="icon-btn" aria-label={$t("Fechar busca")} title={$t("Fechar busca")} onclick={endSearch}><X size={14} /></button>
     </div>
   {/if}
 
   {#if tab.state !== "connected"}
     <div class="flex flex-none items-center gap-3 border-t border-line bg-panel px-3 py-1.5" role="status">
-      <span class="font-medium {tab.failed ? 'text-err' : 'text-dim'}">{STATE_LABELS[tab.state]}</span>
+      <span class="font-medium {tab.failed ? 'text-err' : 'text-dim'}">{$t(STATE_LABELS[tab.state])}</span>
       <span class="selectable min-w-0 flex-1 text-dim">{tab.message}</span>
       {#if tab.state === "closed" || tab.state === "reconnecting"}
         <button type="button" class="btn" onclick={() => reconnect(tab.key)}>
-          <RotateCw size={13} /> {tab.state === "closed" ? "Reconectar" : "Tentar agora"}
+          <RotateCw size={13} /> {tab.state === "closed" ? $t("Reconectar") : $t("Tentar agora")}
         </button>
-        <button type="button" class="btn" onclick={() => closeTab(tab.key)}>Fechar aba</button>
+        <button type="button" class="btn" onclick={() => closeTab(tab.key)}>{$t("Fechar aba")}</button>
       {/if}
     </div>
   {/if}

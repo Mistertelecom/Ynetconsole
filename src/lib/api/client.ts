@@ -4,6 +4,8 @@ import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { open } from "@tauri-apps/plugin-dialog";
 
+import { tr } from "../i18n";
+
 import type {
   AppInfo,
   CommandError,
@@ -88,7 +90,7 @@ export const api = {
 
   /** Seletor nativo; devolve só o caminho, o arquivo não é lido aqui. */
   async pickPrivateKey(): Promise<string | null> {
-    const picked = await open({ multiple: false, directory: false, title: "Chave privada SSH" });
+    const picked = await open({ multiple: false, directory: false, title: tr("Chave privada SSH") });
     return typeof picked === "string" ? picked : null;
   },
 };
