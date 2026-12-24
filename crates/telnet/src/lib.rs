@@ -16,7 +16,7 @@ use std::time::Duration;
 use tokio::net::{TcpStream, lookup_host};
 use tokio::time::timeout;
 use ynetconsole_core::{pick, tr};
-use ynetconsole_transport::{Asker, Auth, ConnectError, ConnectParams, Link};
+use ynetconsole_transport::{Asker, Auth, BoxStream, ConnectError, ConnectParams, Link};
 
 use crate::autologin::AutoLogin;
 use crate::link::describe_io;
@@ -27,6 +27,14 @@ use crate::protocol::Parser;
 ///
 /// A entrada automática só acontece com `Auth::Password(Some(_))`.
 pub async fn connect(params: ConnectParams, _asker: Asker) -> Result<Link, ConnectError> {
+    connect_over(params, None).await
+}
+
+/// Como [`connect`], falando por `via` (um túnel) em vez de abrir o TCP.
+pub async fn connect_over(
+    params: ConnectParams,
+    via: Option<BoxStream>,
+) -> Result<Link, ConnectError> {
     let login = match &params.auth {
         Auth::PrivateKey { .. } => {
             return Err(ConnectError::Protocol(
@@ -41,11 +49,17 @@ pub async fn connect(params: ConnectParams, _asker: Asker) -> Result<Link, Conne
         Auth::Password(None) => None,
     };
 
-    let stream = within(params.connect_timeout, open(&params)).await?;
-    // Telnet é interativo: cada tecla deve sair na hora.
-    stream
-        .set_nodelay(true)
-        .map_err(|e| ConnectError::Unreachable(describe_io(&e)))?;
+    let stream: BoxStream = match via {
+        Some(stream) => stream,
+        None => {
+            let stream = within(params.connect_timeout, open(&params)).await?;
+            // Telnet é interativo: cada tecla deve sair na hora.
+            stream
+                .set_nodelay(true)
+                .map_err(|e| ConnectError::Unreachable(describe_io(&e)))?;
+            Box::new(stream)
+        }
+    };
 
     let parser = Parser::new(&params.terminal_type, params.size);
     Ok(link::spawn(stream, parser, login, params.keepalive))

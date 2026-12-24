@@ -82,13 +82,23 @@ async fn lab() -> Lab {
 
 impl Lab {
     async fn device(&self, port: u16, password: &str) -> String {
+        self.behind(port, password, Protocol::Ssh, None).await
+    }
+
+    async fn behind(
+        &self,
+        port: u16,
+        password: &str,
+        protocol: Protocol,
+        jump: Option<&str>,
+    ) -> String {
         let input = DeviceInput {
             group_id: None,
             credential_id: None,
-            name: "lab-01".into(),
+            name: format!("lab-{port}"),
             host: "127.0.0.1".into(),
             port: port.into(),
-            protocol: Protocol::Ssh,
+            protocol,
             username: "lab".into(),
             auth_method: AuthMethod::Password,
             private_key_path: None,
@@ -105,6 +115,7 @@ impl Lab {
             terminal_type: "xterm".into(),
             charset: "utf-8".into(),
             legacy_ssh: false,
+            jump_device_id: jump.map(str::to_owned),
         };
         self.manager.create_device(input).await.unwrap().id
     }
@@ -151,6 +162,21 @@ impl Lab {
         })
         .await
         .expect("sessão não saiu do registro");
+    }
+}
+
+/// Responde "sim" às chaves até a sessão fechar; devolve a mensagem.
+async fn failure(lab: &Lab, tab: &mut Tab) -> String {
+    loop {
+        match tab.event().await {
+            SessionEvent::HostKey { question, .. } => lab.trust(tab, question, true).await,
+            SessionEvent::Closed { message, failed } => {
+                assert!(failed);
+                return message;
+            }
+            SessionEvent::Connecting => {}
+            other => panic!("evento inesperado: {other:?}"),
+        }
     }
 }
 
@@ -344,4 +370,131 @@ async fn fifty_sessions_at_once_leave_nothing_behind() {
     })
     .await
     .expect("conexões ficaram abertas no servidor");
+}
+
+#[tokio::test]
+async fn two_jumps_reach_the_target_and_close_together() {
+    let (first, second, target) = (server().await, server().await, server().await);
+    let lab = lab().await;
+    let a = lab.device(first.addr.port(), "lab").await;
+    let b = lab
+        .behind(second.addr.port(), "lab", Protocol::Ssh, Some(&a))
+        .await;
+    let c = lab
+        .behind(target.addr.port(), "lab", Protocol::Ssh, Some(&b))
+        .await;
+
+    // Uma pergunta por servidor, na ordem do caminho e com a porta de cada um.
+    let mut tab = lab.open(&c).await;
+    let mut asked = Vec::new();
+    loop {
+        match tab.event().await {
+            SessionEvent::HostKey { question, port, .. } => {
+                asked.push(port);
+                lab.trust(&tab, question, true).await;
+            }
+            SessionEvent::Connected => break,
+            SessionEvent::Connecting => {}
+            other => panic!("evento inesperado: {other:?}"),
+        }
+    }
+    assert_eq!(
+        asked,
+        [first.addr.port(), second.addr.port(), target.addr.port()]
+    );
+    let mut saved: Vec<_> = lab.manager.known_hosts().await.unwrap();
+    saved.retain(|k| k.port == target.addr.port());
+    assert_eq!(saved[0].public_key, target.host_key_openssh);
+
+    tab.until(&lab.sessions, "lab> ").await;
+    lab.sessions
+        .send(tab.id, b"echo pelo-salto\r".to_vec())
+        .await
+        .unwrap();
+    tab.until(&lab.sessions, "pelo-salto\r\n").await;
+
+    lab.sessions.close(tab.id);
+    lab.gone().await;
+    timeout(Duration::from_secs(5), async {
+        while first.open_connections() + second.open_connections() + target.open_connections() > 0 {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("o salto ficou aberto depois de fechar a aba");
+}
+
+#[tokio::test]
+async fn large_output_crosses_the_jump_intact() {
+    let (jump, target) = (server().await, server().await);
+    let lab = lab().await;
+    let a = lab.device(jump.addr.port(), "lab").await;
+    let b = lab
+        .behind(target.addr.port(), "lab", Protocol::Ssh, Some(&a))
+        .await;
+    let mut tab = lab.connected(&b).await;
+    tab.until(&lab.sessions, "lab> ").await;
+    tab.text.clear();
+    lab.sessions
+        .send(tab.id, b"flood 100000\r".to_vec())
+        .await
+        .unwrap();
+    tab.until(&lab.sessions, "lab> ").await;
+    assert!(tab.text.contains("99999"));
+    lab.sessions.close_all();
+}
+
+#[tokio::test]
+async fn telnet_goes_through_the_jump() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        let (mut stream, _) = listener.accept().await.unwrap();
+        tokio::io::AsyncWriteExt::write_all(&mut stream, b"switch-antigo#")
+            .await
+            .unwrap();
+        tokio::time::sleep(Duration::from_secs(5)).await;
+    });
+    let jump = server().await;
+    let lab = lab().await;
+    let a = lab.device(jump.addr.port(), "lab").await;
+    let b = lab.behind(port, "lab", Protocol::Telnet, Some(&a)).await;
+    let mut tab = lab.connected(&b).await;
+    tab.until(&lab.sessions, "switch-antigo#").await;
+    lab.sessions.close_all();
+}
+
+#[tokio::test]
+async fn a_failure_says_which_jump_and_never_tries_the_target() {
+    let target = server().await;
+    let blocked = spawn_ssh(Options {
+        forwarding: false,
+        ..Options::default()
+    })
+    .await
+    .unwrap();
+    let lab = lab().await;
+
+    // Senha errada no salto: uma tentativa só, e o destino nem é tocado.
+    let wrong = lab.device(blocked.addr.port(), "errada").await;
+    let device = lab
+        .behind(target.addr.port(), "lab", Protocol::Ssh, Some(&wrong))
+        .await;
+    let mut tab = lab.open(&device).await;
+    let message = failure(&lab, &mut tab).await;
+    assert!(message.contains(&format!("lab-{}", blocked.addr.port())));
+    lab.gone().await;
+    assert_eq!(blocked.password_attempts(), 1);
+    let history = lab.manager.history().await.unwrap();
+    assert_eq!(history[0].outcome.as_deref(), Some("auth_failed"));
+
+    // Salto que não repassa conexões: a mensagem ensina a liberar.
+    let right = lab.device(blocked.addr.port(), "lab").await;
+    let device = lab
+        .behind(target.addr.port(), "lab", Protocol::Ssh, Some(&right))
+        .await;
+    let mut tab = lab.open(&device).await;
+    let message = failure(&lab, &mut tab).await;
+    assert!(message.contains("forwarding-enabled"), "{message}");
+    assert_eq!(target.total_connections(), 0);
 }

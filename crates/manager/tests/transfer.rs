@@ -68,6 +68,7 @@ fn device(name: &str, host: &str) -> DeviceInput {
         terminal_type: "xterm-256color".into(),
         charset: "utf-8".into(),
         legacy_ssh: false,
+        jump_device_id: None,
     }
 }
 
@@ -1092,4 +1093,40 @@ async fn history_left_open_is_closed_on_the_next_start() {
     assert_eq!(history.len(), 1);
     assert_eq!(history[0].outcome.as_deref(), Some("closed"));
     assert!(history[0].ended_at.is_some());
+}
+
+#[tokio::test]
+async fn jump_survives_export_and_import() {
+    let source = Env::new().await;
+    // "a" sai antes de "z" no arquivo: o salto aparece depois de quem o usa.
+    let jump = source
+        .manager
+        .create_device(device("z", "192.0.2.1"))
+        .await
+        .unwrap();
+    let input = DeviceInput {
+        jump_device_id: Some(jump.id),
+        ..device("a", "192.0.2.2")
+    };
+    source.manager.create_device(input).await.unwrap();
+    let json = source.manager.export_json().await.unwrap();
+
+    let target = Env::new().await;
+    let summary = target.manager.import_json(&json).await.unwrap();
+    assert!(summary.errors.is_empty(), "{:?}", summary.errors);
+    let devices = target.manager.inventory().await.unwrap().devices;
+    let id = |name: &str| devices.iter().find(|d| d.name == name).unwrap().id.clone();
+    let a = devices.iter().find(|d| d.name == "a").unwrap();
+    assert_eq!(a.jump_device_id, Some(id("z")));
+    assert_eq!(target.manager.import_json(&json).await.unwrap().devices, 0);
+
+    // Sem o salto no arquivo, importa e avisa em vez de conectar direto calado.
+    let mut value: serde_json::Value = serde_json::from_str(&json).unwrap();
+    value["devices"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|d| d["name"] == "a");
+    let other = Env::new().await;
+    let summary = other.manager.import_json(&value.to_string()).await.unwrap();
+    assert_eq!((summary.devices, summary.errors.len()), (1, 1));
 }

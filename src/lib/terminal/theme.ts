@@ -1,6 +1,6 @@
 import type { HighlightKind } from "../domain/highlight";
 
-export const TERMINAL_BACKGROUND = "#0b0e13";
+export const TERMINAL_BACKGROUND = "#000000";
 
 export const THEME = {
   background: TERMINAL_BACKGROUND,

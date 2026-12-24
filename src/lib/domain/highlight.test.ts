@@ -46,6 +46,11 @@ describe("findHighlights", () => {
     expect(marks("uptime 12:30:45 supdown 1.2.3.4.5 backup-ok no shutdown")).toEqual([]);
   });
 
+  it("não trata o paginador e a legenda do RouterOS como estado", () => {
+    expect(marks("-- [Q quit|D dump|up|down]")).toEqual([]);
+    expect(marks("Flags: X - DISABLED, I - INVALID; D - DYNAMIC; S - SLAVE")).toEqual([]);
+  });
+
   it("ignora linha gigante", () => {
     expect(findHighlights("up ".repeat(1000))).toEqual([]);
   });

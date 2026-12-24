@@ -46,6 +46,7 @@ fn device(name: &str) -> DeviceInput {
         terminal_type: "xterm-256color".into(),
         charset: "utf-8".into(),
         legacy_ssh: false,
+        jump_device_id: None,
     }
 }
 
@@ -366,4 +367,68 @@ async fn five_hundred_devices_load_quickly() {
     let inventory = manager.inventory().await.unwrap();
     println!("inventário com 500 dispositivos: {:?}", started.elapsed());
     assert_eq!(inventory.devices.len(), 500);
+}
+
+fn behind(name: &str, jump: &str) -> DeviceInput {
+    DeviceInput {
+        jump_device_id: Some(jump.into()),
+        ..device(name)
+    }
+}
+
+fn field(result: Result<impl std::fmt::Debug, ManagerError>) -> &'static str {
+    match result {
+        Err(ManagerError::Core(CoreError::Validation { field, .. })) => field,
+        other => panic!("esperava erro de validação, veio {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn jump_refuses_loops_telnet_and_deletion_in_use() {
+    let (_dir, _vault, manager) = setup().await;
+    let a = manager.create_device(device("a")).await.unwrap();
+    let b = manager.create_device(behind("b", &a.id)).await.unwrap();
+    let c = manager.create_device(behind("c", &b.id)).await.unwrap();
+
+    // Na ordem em que se conecta: a, b, e só então c.
+    let spec = manager.connection_spec(&c.id).await.unwrap();
+    let names: Vec<_> = spec.jumps.iter().map(|j| j.device.name.as_str()).collect();
+    assert_eq!(names, ["a", "b"]);
+
+    for jump in [&a.id, &b.id, &c.id] {
+        let result = manager.update_device(&a.id, behind("a", jump)).await;
+        assert_eq!(field(result), "jumpDeviceId");
+    }
+    let result = manager.create_device(behind("d", "nao-existe")).await;
+    assert_eq!(field(result), "jumpDeviceId");
+
+    let telnet = DeviceInput {
+        protocol: Protocol::Telnet,
+        ..device("t")
+    };
+    let result = manager.update_device(&a.id, telnet.clone()).await;
+    assert_eq!(field(result), "protocol");
+    let t = manager.create_device(telnet).await.unwrap();
+    let result = manager.create_device(behind("d", &t.id)).await;
+    assert_eq!(field(result), "jumpDeviceId");
+
+    assert!(is_conflict(manager.delete_device(&a.id).await));
+    manager.delete_device(&c.id).await.unwrap();
+    manager.delete_device(&b.id).await.unwrap();
+    manager.delete_device(&a.id).await.unwrap();
+}
+
+#[tokio::test]
+async fn jump_chain_has_a_limit() {
+    let (_dir, _vault, manager) = setup().await;
+    let mut last = manager.create_device(device("d0")).await.unwrap().id;
+    for n in 1..=4 {
+        last = manager
+            .create_device(behind(&format!("d{n}"), &last))
+            .await
+            .unwrap()
+            .id;
+    }
+    let result = manager.create_device(behind("d5", &last)).await;
+    assert_eq!(field(result), "jumpDeviceId");
 }

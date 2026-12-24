@@ -16,6 +16,7 @@ use ynetconsole_core::{
 use ynetconsole_db::backup::{self, BackupError};
 use ynetconsole_db::{SqliteConnection, credentials, devices, groups};
 
+use crate::device_service::check_jump;
 use crate::{Manager, ManagerError, Result, new_id, now_ms, read_settings};
 
 const FORMAT: &str = "ynetconsole";
@@ -153,6 +154,7 @@ struct ExportDevice<'a> {
     terminal_type: &'a str,
     charset: &'a str,
     legacy_ssh: bool,
+    jump_device_id: Option<&'a str>,
     favorite: bool,
 }
 
@@ -264,6 +266,7 @@ impl Manager {
                     terminal_type: &d.terminal_type,
                     charset: &d.charset,
                     legacy_ssh: d.legacy_ssh,
+                    jump_device_id: d.jump_device_id.as_deref(),
                     favorite: d.favorite,
                 })
                 .collect(),
@@ -371,6 +374,10 @@ impl ErrorLog {
 struct RawDevice {
     /// Como as mensagens de erro citam o item: "linha 7" ou "dispositivo core-01".
     label: String,
+    /// Id do dispositivo dentro do arquivo.
+    file_id: Option<String>,
+    /// Id, dentro do arquivo, do dispositivo de salto SSH.
+    jump: Option<String>,
     /// Caminho do grupo, do topo para baixo; vazio = sem grupo.
     path: Vec<String>,
     /// Id da credencial dentro do arquivo.
@@ -446,6 +453,7 @@ struct FileCredential {
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
 struct FileDevice {
+    id: Option<String>,
     group_id: Option<String>,
     credential_id: Option<String>,
     name: String,
@@ -466,6 +474,7 @@ struct FileDevice {
     terminal_type: Option<String>,
     charset: Option<String>,
     legacy_ssh: bool,
+    jump_device_id: Option<String>,
     favorite: bool,
 }
 
@@ -579,6 +588,8 @@ fn parse_json(text: &str) -> Result<Parsed> {
         }
         devices.push(Row::Ok(Box::new(RawDevice {
             label,
+            file_id: file.id.filter(|id| !id.is_empty()),
+            jump: file.jump_device_id.filter(|id| !id.is_empty()),
             path,
             credential: file.credential_id.filter(|id| !id.is_empty()),
             name: file.name,
@@ -888,6 +899,8 @@ fn parse_csv(text: &str) -> Result<Parsed> {
 
         devices.push(Row::Ok(Box::new(RawDevice {
             label,
+            file_id: None,
+            jump: None,
             path,
             credential: None,
             name: get("name"),
@@ -1132,7 +1145,7 @@ impl Manager {
             links.insert(file_id, link);
         }
 
-        let mut seen: HashSet<DeviceKey> = devices::list(&mut tx)
+        let mut seen: HashMap<DeviceKey, String> = devices::list(&mut tx)
             .await?
             .iter()
             .map(|d| {
@@ -1141,9 +1154,15 @@ impl Manager {
                     .as_ref()
                     .and_then(|id| index.paths.get(id))
                     .map_or(&[][..], Vec::as_slice);
-                device_key(&d.name, &d.host, d.port.into(), d.protocol, path)
+                (
+                    device_key(&d.name, &d.host, d.port.into(), d.protocol, path),
+                    d.id.clone(),
+                )
             })
             .collect();
+        // O salto pode vir depois no arquivo: liga tudo no fim.
+        let mut ids: HashMap<String, String> = HashMap::new();
+        let mut jumps: Vec<(String, String, String)> = Vec::new();
 
         for row in raw_devices {
             let raw = match row {
@@ -1218,6 +1237,7 @@ impl Manager {
                     .unwrap_or_else(|| DEFAULT_TERMINAL.to_owned()),
                 charset: raw.charset.unwrap_or_else(|| DEFAULT_CHARSET.to_owned()),
                 legacy_ssh: raw.legacy_ssh,
+                jump_device_id: None,
             };
             let mut input = match input.validated() {
                 Ok(input) => input,
@@ -1233,7 +1253,10 @@ impl Manager {
                 input.protocol,
                 &raw.path,
             );
-            if !seen.insert(key) {
+            if let Some(existing) = seen.get(&key) {
+                if let Some(file_id) = raw.file_id {
+                    ids.entry(file_id).or_insert_with(|| existing.clone());
+                }
                 summary.skipped += 1;
                 continue;
             }
@@ -1257,10 +1280,38 @@ impl Manager {
             input.group_id = index.ensure(&mut tx, &raw.path, now).await?;
             let id = new_id();
             devices::insert(&mut tx, &id, &input, false, now).await?;
+            seen.insert(key, id.clone());
+            if let Some(file_id) = raw.file_id {
+                ids.entry(file_id).or_insert_with(|| id.clone());
+            }
+            if let Some(jump) = raw.jump {
+                jumps.push((raw.label, id.clone(), jump));
+            }
             if raw.favorite {
                 devices::set_favorite(&mut tx, &id, true, now).await?;
             }
             summary.devices += 1;
+        }
+        for (label, id, jump) in jumps {
+            let problem = match ids.get(&jump) {
+                None => pick(
+                    "o dispositivo de salto não está no arquivo",
+                    "the jump device is not in the file",
+                )
+                .to_owned(),
+                Some(jump) => match check_jump(&mut tx, Some(&id), jump).await {
+                    Ok(()) => {
+                        devices::set_jump(&mut tx, &id, Some(jump), now).await?;
+                        continue;
+                    }
+                    Err(ManagerError::Core(e)) => e.to_string(),
+                    Err(e) => return Err(e),
+                },
+            };
+            errors.push(tr!(
+                "{label}: importado sem o salto SSH ({problem})",
+                "{label}: imported without the SSH jump ({problem})"
+            ));
         }
 
         tx.commit().await?;

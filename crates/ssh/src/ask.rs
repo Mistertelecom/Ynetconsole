@@ -8,10 +8,22 @@ use crate::clock::{Clock, Paused};
 
 /// Pergunta se o usuário confia na chave. Qualquer falha em perguntar
 /// (canal fechado, resposta descartada) vale como "não".
-pub(crate) async fn confirm_host_key(asker: &Asker, clock: &Clock, key: HostKey) -> bool {
+pub(crate) async fn confirm_host_key(
+    asker: &Asker,
+    clock: &Clock,
+    host: &str,
+    port: u16,
+    key: HostKey,
+) -> bool {
     let _paused = Paused::new(clock);
     let (reply, answer) = oneshot::channel();
-    if asker.send(Question::HostKey { key, reply }).await.is_err() {
+    let question = Question::HostKey {
+        host: host.to_owned(),
+        port,
+        key,
+        reply,
+    };
+    if asker.send(question).await.is_err() {
         return false;
     }
     answer.await.unwrap_or(false)

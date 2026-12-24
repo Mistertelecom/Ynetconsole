@@ -13,8 +13,10 @@ use russh::server::{
     Auth, ChannelOpenHandle, Config, Handler, Msg, PublicKeyOffer, Response, Session,
     VerifiedPublicKey, start_stream,
 };
-use russh::{Channel, ChannelId, MethodKind, MethodSet, Preferred, Pty, cipher, kex, mac};
-use tokio::net::TcpListener;
+use russh::{
+    Channel, ChannelId, ChannelOpenFailure, MethodKind, MethodSet, Preferred, Pty, cipher, kex, mac,
+};
+use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::{JoinHandle, JoinSet};
 
@@ -41,6 +43,8 @@ pub struct Options {
     pub host_keys: Vec<PrivateKey>,
     /// Só negocia algoritmos antigos (kex group14-sha1, aes128-cbc, hmac-sha1).
     pub legacy_only: bool,
+    /// Aceita servir de salto (`direct-tcpip`).
+    pub forwarding: bool,
 }
 
 impl Default for Options {
@@ -53,6 +57,7 @@ impl Default for Options {
             authorized_keys: Vec::new(),
             host_keys: Vec::new(),
             legacy_only: false,
+            forwarding: true,
         }
     }
 }
@@ -172,6 +177,7 @@ pub async fn spawn_ssh_on(mut options: Options, port: u16) -> io::Result<Server>
         keyboard_interactive_only: options.keyboard_interactive_only,
         code: options.keyboard_interactive_code,
         authorized,
+        forwarding: options.forwarding,
     });
 
     let task = tokio::spawn(accept_loop(listener, config, state, shared.clone()));
@@ -231,6 +237,7 @@ struct State {
     keyboard_interactive_only: bool,
     code: Option<String>,
     authorized: Vec<PublicKey>,
+    forwarding: bool,
 }
 
 async fn accept_loop(
@@ -407,6 +414,37 @@ impl Handler for Connection {
         _session: &mut Session,
     ) -> Result<(), Self::Error> {
         reply.accept().await;
+        Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn channel_open_direct_tcpip(
+        &mut self,
+        channel: Channel<Msg>,
+        host: &str,
+        port: u32,
+        _originator: &str,
+        _originator_port: u32,
+        reply: ChannelOpenHandle,
+        _session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        if !self.state.forwarding {
+            reply
+                .reject(ChannelOpenFailure::AdministrativelyProhibited)
+                .await;
+            return Ok(());
+        }
+        let target = (host.to_owned(), u16::try_from(port).unwrap_or_default());
+        tokio::spawn(async move {
+            match TcpStream::connect(target).await {
+                Ok(mut tcp) => {
+                    reply.accept().await;
+                    let mut channel = channel.into_stream();
+                    let _ = tokio::io::copy_bidirectional(&mut channel, &mut tcp).await;
+                }
+                Err(_) => reply.reject(ChannelOpenFailure::ConnectFailed).await,
+            }
+        });
         Ok(())
     }
 

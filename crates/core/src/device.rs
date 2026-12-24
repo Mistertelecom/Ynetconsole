@@ -107,6 +107,8 @@ pub struct Device {
     pub charset: String,
     /// Aceita algoritmos SSH antigos (SHA-1, CBC, DH group1) neste dispositivo.
     pub legacy_ssh: bool,
+    /// Dispositivo SSH por dentro do qual este é alcançado.
+    pub jump_device_id: Option<String>,
     pub favorite: bool,
     pub created_at: i64,
     pub updated_at: i64,
@@ -142,6 +144,8 @@ pub struct DeviceInput {
     pub charset: String,
     #[serde(default)]
     pub legacy_ssh: bool,
+    #[serde(default)]
+    pub jump_device_id: Option<String>,
 }
 
 impl DeviceInput {
@@ -188,6 +192,7 @@ impl DeviceInput {
 
         self.group_id = self.group_id.filter(|v| !v.is_empty());
         self.credential_id = self.credential_id.filter(|v| !v.is_empty());
+        self.jump_device_id = self.jump_device_id.filter(|v| !v.is_empty());
 
         if self.credential_id.is_some() {
             // Tudo o que é acesso passa a vir da credencial salva.
@@ -304,6 +309,7 @@ mod tests {
             terminal_type: "xterm-256color".into(),
             charset: "utf-8".into(),
             legacy_ssh: false,
+            jump_device_id: None,
         }
     }
 

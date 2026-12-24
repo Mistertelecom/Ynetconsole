@@ -28,6 +28,7 @@ struct DeviceRow {
     terminal_type: String,
     charset: String,
     legacy_ssh: bool,
+    jump_device_id: Option<String>,
     favorite: bool,
     created_at: i64,
     updated_at: i64,
@@ -60,6 +61,7 @@ impl DeviceRow {
             terminal_type: self.terminal_type,
             charset: self.charset,
             legacy_ssh: self.legacy_ssh,
+            jump_device_id: self.jump_device_id,
             favorite: self.favorite,
             created_at: self.created_at,
             updated_at: self.updated_at,
@@ -124,9 +126,9 @@ pub async fn insert(
             id, group_id, credential_id, name, host, port, protocol, username, auth_method,
             private_key_path, has_secret, description, vendor, model, color,
             connect_timeout_secs, keepalive_secs, host_key_policy, terminal_type, charset,
-            created_at, updated_at, legacy_ssh)
+            created_at, updated_at, legacy_ssh, jump_device_id)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
-            ?18, ?19, ?20, ?21, ?21, ?22)",
+            ?18, ?19, ?20, ?21, ?21, ?22, ?23)",
     )
     .bind(id)
     .bind(&input.group_id)
@@ -150,6 +152,7 @@ pub async fn insert(
     .bind(&input.charset)
     .bind(now)
     .bind(input.legacy_ssh)
+    .bind(&input.jump_device_id)
     .execute(&mut *conn)
     .await?;
     replace_tags(conn, id, &input.tags).await
@@ -168,7 +171,8 @@ pub async fn update(
             username = ?8, auth_method = ?9, private_key_path = ?10, has_secret = ?11,
             description = ?12, vendor = ?13, model = ?14, color = ?15,
             connect_timeout_secs = ?16, keepalive_secs = ?17, host_key_policy = ?18,
-            terminal_type = ?19, charset = ?20, updated_at = ?21, legacy_ssh = ?22
+            terminal_type = ?19, charset = ?20, updated_at = ?21, legacy_ssh = ?22,
+            jump_device_id = ?23
          WHERE id = ?1",
     )
     .bind(id)
@@ -193,6 +197,7 @@ pub async fn update(
     .bind(&input.charset)
     .bind(now)
     .bind(input.legacy_ssh)
+    .bind(&input.jump_device_id)
     .execute(&mut *conn)
     .await?;
     replace_tags(conn, id, &input.tags).await
@@ -223,6 +228,31 @@ pub async fn delete(conn: &mut SqliteConnection, id: &str) -> Result<bool> {
         .execute(conn)
         .await?;
     Ok(result.rows_affected() > 0)
+}
+
+/// Nomes dos dispositivos que usam `id` como salto SSH.
+pub async fn behind(conn: &mut SqliteConnection, id: &str) -> Result<Vec<String>> {
+    Ok(sqlx::query_scalar(
+        "SELECT name FROM devices WHERE jump_device_id = ? ORDER BY name COLLATE NOCASE",
+    )
+    .bind(id)
+    .fetch_all(conn)
+    .await?)
+}
+
+pub async fn set_jump(
+    conn: &mut SqliteConnection,
+    id: &str,
+    jump_device_id: Option<&str>,
+    now: i64,
+) -> Result<()> {
+    sqlx::query("UPDATE devices SET jump_device_id = ?, updated_at = ? WHERE id = ?")
+        .bind(jump_device_id)
+        .bind(now)
+        .bind(id)
+        .execute(conn)
+        .await?;
+    Ok(())
 }
 
 pub async fn set_group(

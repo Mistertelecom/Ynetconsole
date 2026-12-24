@@ -90,6 +90,7 @@ application_settings (key, value, updated_at)
 - Excluir um grupo não apaga equipamentos: o conteúdo sobe um nível.
 - `connection_history` guarda nome e host copiados, para o histórico sobreviver à exclusão do dispositivo.
 - A Fase 4 acrescenta a migração `known_hosts` (host, porta, algoritmo, chave, primeira vista).
+- `devices.jump_device_id` aponta o salto SSH. `ON DELETE RESTRICT`: sem o salto, a conexão iria direto sem avisar. O gerenciador recusa ciclo, salto em Telnet e mais de 4 em sequência. O túnel é um `direct-tcpip`, e o SSH do destino corre inteiro por dentro dele: o salto não vê a senha.
 
 ## 5. Gerenciamento de sessões (Fase 4)
 
@@ -126,6 +127,7 @@ Segurança da fronteira: CSP restrita, `withGlobalTauri` desligado, cada comando
 
 - Inventário carregado em uma chamada; busca e árvore são funções puras no frontend.
 - Componentes assinam só o store de que precisam. A saída do terminal **não passa por store**: vai do `Channel` direto para a instância do xterm.
+- A divisão da tela é uma árvore (`src/lib/domain/layout.ts`): cada folha é uma aba, cada nó reparte o espaço. Os terminais ficam sempre no mesmo lugar do DOM e só mudam de posição e tamanho, então dividir ou mover não derruba a conexão.
 - Uma instância do xterm por aba aberta, com `scrollback` configurável (padrão 5 000 linhas). Aba oculta não renderiza; renderizador WebGL só na aba visível.
 - No Rust, `bytes::Bytes` para fatiar sem copiar; buffers limitados em toda fila.
 - O WebView2 do Windows é Chromium compartilhado pelo sistema. Não é Electron, mas tem custo de memória próprio; os números medidos ficam no README, nunca estimados.

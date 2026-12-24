@@ -1,22 +1,23 @@
 @import "tailwindcss";
 
-/* Grafite e cinza-azulado. Verde, vermelho e amarelo só indicam estado. */
+/* Fundo preto; painéis em cinza neutro. Verde, vermelho e amarelo só indicam estado; azul é
+   navegação e SSH; a cor de cada fabricante fica em domain/vendors.ts. */
 @theme {
-  --color-bg: #14171c;
-  --color-rail: #101317;
-  --color-panel: #181c22;
-  --color-surface: #1d222a;
-  --color-raised: #252b35;
-  --color-line: #272d37;
-  --color-edge: #394250;
+  --color-bg: #000000;
+  --color-rail: #000000;
+  --color-panel: #080808;
+  --color-surface: #111112;
+  --color-raised: #1c1c1e;
+  --color-line: #1f1f21;
+  --color-edge: #3a3a3e;
   --color-ink: #dbe0e8;
   --color-dim: #9ba5b4;
-  --color-faint: #717b8b;
-  --color-accent: #84b4d8;
-  --color-accent-soft: #223140;
-  --color-ok: #45c486;
-  --color-warn: #deae4b;
-  --color-err: #e86b63;
+  --color-faint: #7e8b9d;
+  --color-accent: #5cb8f5;
+  --color-accent-soft: #0f2a3d;
+  --color-ok: #3fd08a;
+  --color-warn: #e6b34a;
+  --color-err: #f0706a;
 
   --font-sans: "Inter Variable", "Segoe UI", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", Consolas, ui-monospace, monospace;
@@ -53,6 +54,10 @@ textarea,
 :focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: -2px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-accent) 35%, transparent);
 }
 
 ::-webkit-scrollbar {
@@ -98,13 +103,24 @@ textarea,
   }
 
   .btn-primary {
-    background: var(--color-ink);
-    border-color: var(--color-ink);
+    background: var(--color-accent);
+    border-color: var(--color-accent);
     color: var(--color-rail);
   }
 
   .btn-primary:hover:not(:disabled) {
-    background: #fff;
+    background: color-mix(in srgb, var(--color-accent) 82%, white);
+  }
+
+  /* Abrir uma sessão: o mesmo verde de "conectado". */
+  .btn-go {
+    background: color-mix(in srgb, var(--color-ok) 15%, transparent);
+    border-color: color-mix(in srgb, var(--color-ok) 50%, transparent);
+    color: var(--color-ok);
+  }
+
+  .btn-go:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--color-ok) 26%, transparent);
   }
 
   .btn-danger {

@@ -3,7 +3,9 @@
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import Ellipsis from "@lucide/svelte/icons/ellipsis";
   import Folder from "@lucide/svelte/icons/folder";
+  import FolderOpen from "@lucide/svelte/icons/folder-open";
   import Star from "@lucide/svelte/icons/star";
+  import TagIcon from "@lucide/svelte/icons/tag";
   import { tick } from "svelte";
 
   import { api } from "../../api/client";
@@ -16,12 +18,14 @@
     renameGroup,
   } from "../../actions";
   import { buildRows, subtreeIds, type TreeRow } from "../../domain/tree";
+  import { vendorOf } from "../../domain/vendors";
   import { localeTag, t } from "../../i18n";
   import { openMenu } from "../../stores/dialogs";
   import { inventory, mutate } from "../../stores/inventory";
   import { connect } from "../../stores/sessions";
   import {
     collapsed,
+    dragging,
     editDevice,
     groupBy,
     newDevice,
@@ -30,6 +34,8 @@
     toggleCollapsed,
     view,
   } from "../../stores/ui";
+
+  import DeviceMark from "../devices/DeviceMark.svelte";
 
   const DRAG_TYPE = "application/x-ynetconsole";
 
@@ -49,7 +55,6 @@
   let focusKey = $state<string | null>(null);
   /** Linha sob o arraste: chave do grupo ou "root". */
   let dropKey = $state<string | null>(null);
-  let dragging: { kind: "group" | "device"; id: string } | null = null;
 
   // Uma única linha entra na ordem do Tab.
   const tabKey = $derived(rows.some((r) => r.key === focusKey) ? focusKey : (rows[0]?.key ?? null));
@@ -143,23 +148,25 @@
   }
 
   function dragStart(event: DragEvent, row: TreeRow) {
-    if (row.kind === "device") dragging = { kind: "device", id: row.device.id };
-    else if (row.groupId) dragging = { kind: "group", id: row.groupId };
-    else return;
-    event.dataTransfer?.setData(DRAG_TYPE, dragging.id);
-    if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
+    const id = row.kind === "device" ? row.device.id : row.groupId;
+    if (!id) return;
+    dragging.set({ kind: row.kind, id });
+    event.dataTransfer?.setData(DRAG_TYPE, id);
+    // Mover na árvore ou abrir na área de sessões.
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = "copyMove";
   }
 
   /** Grupo de destino ao soltar em `row` (`null` = raiz), ou `undefined` se não pode. */
   function dropTarget(row: TreeRow | null): string | null | undefined {
-    if (!dragging || !folders) return undefined;
+    const source = $dragging;
+    if (!source || source.kind === "tab" || !folders) return undefined;
     const target = !row ? null : row.kind === "group" ? row.groupId : row.device.groupId;
-    if (dragging.kind === "device") {
-      const device = $inventory.devices.find((d) => d.id === dragging?.id);
+    if (source.kind === "device") {
+      const device = $inventory.devices.find((d) => d.id === source.id);
       return device && device.groupId !== target ? target : undefined;
     }
-    const group = $inventory.groups.find((g) => g.id === dragging?.id);
-    const inside = target !== null && subtreeIds($inventory.groups, dragging.id).has(target);
+    const group = $inventory.groups.find((g) => g.id === source.id);
+    const inside = target !== null && subtreeIds($inventory.groups, source.id).has(target);
     return group && !inside && group.parentId !== target ? target : undefined;
   }
 
@@ -178,17 +185,17 @@
     event.preventDefault();
     event.stopPropagation();
     const target = dropTarget(row);
-    const source = dragging;
-    dragging = null;
+    const source = $dragging;
+    dragging.set(null);
     dropKey = null;
-    if (target === undefined || !source) return;
+    if (target === undefined || !source || source.kind === "tab") return;
     await mutate(() =>
       source.kind === "device" ? api.moveDevice(source.id, target) : api.moveGroup(source.id, target),
     );
   }
 
   function dragEnd() {
-    dragging = null;
+    dragging.set(null);
     dropKey = null;
   }
 </script>
@@ -207,7 +214,7 @@
     {const selected = $derived(isSelected(row))}
     {const device = $derived(row.kind === "device" ? row.device : null)}
     <div
-      class="group flex h-[30px] items-center gap-1.5 rounded pr-1
+      class="group relative flex h-[30px] items-center gap-1.5 rounded pr-1
         {selected ? 'bg-accent-soft text-ink' : 'hover:bg-surface'}
         {dropKey === row.key ? 'outline-1 outline-accent -outline-offset-1' : ''}"
       style:padding-left="{row.depth * 14 + 4}px"
@@ -217,7 +224,7 @@
       aria-expanded={row.kind === "group" ? row.expanded : undefined}
       tabindex={row.key === tabKey ? 0 : -1}
       title={device ? `${device.name} — ${device.host}:${device.port}` : undefined}
-      draggable={folders}
+      draggable={row.kind === "device" || (folders && row.groupId !== null)}
       onclick={() => select(row)}
       ondblclick={() => (row.kind === "device" ? connect(row.device) : toggleCollapsed(row.key))}
       onkeydown={(e) => onKey(e, row, index)}
@@ -228,6 +235,10 @@
       ondrop={(e) => drop(e, row)}
       ondragend={dragEnd}
     >
+      <!-- Linhas-guia: a que grupo cada linha pertence. -->
+      {#each { length: row.depth } as _, level (level)}
+        <span class="absolute inset-y-0 w-px bg-line" style:left="{level * 14 + 12}px" aria-hidden="true"></span>
+      {/each}
       {#if row.kind === "group"}
         <button
           type="button"
@@ -241,16 +252,23 @@
         >
           {#if row.expanded}<ChevronDown size={14} />{:else}<ChevronRight size={14} />{/if}
         </button>
-        <Folder size={14} class="flex-none text-dim" />
+        {#if $groupBy === "vendor"}
+          <DeviceMark vendor={vendorOf({ vendor: row.name, model: "" })} size={14} />
+        {:else if $groupBy === "tag"}
+          <TagIcon size={13} class="flex-none text-dim" />
+        {:else if row.expanded}
+          <FolderOpen size={14} class="flex-none text-accent" />
+        {:else}
+          <Folder size={14} class="flex-none text-dim" />
+        {/if}
         <span class="min-w-0 flex-1 truncate font-medium">{row.name}</span>
         <span class="flex-none pr-1 text-[11px] text-faint tabular-nums">{row.count}</span>
       {:else}
-        <span
-          class="ml-1 h-3.5 w-[3px] flex-none rounded-full"
-          style:background={row.device.color ?? "var(--color-edge)"}
-          aria-hidden="true"
-        ></span>
-        <span class="min-w-0 flex-1 truncate">{row.device.name}</span>
+        <span class="ml-1.5 flex flex-none"><DeviceMark device={row.device} size={15} live /></span>
+        <span class="ml-0.5 min-w-0 flex-1 truncate">{row.device.name}</span>
+        {#if row.device.color}
+          <span class="h-3 w-[3px] flex-none rounded-full" style:background={row.device.color} aria-hidden="true"></span>
+        {/if}
         {#if row.device.favorite && $view !== "favorites"}
           <Star size={11} class="flex-none fill-current text-warn" />
         {/if}

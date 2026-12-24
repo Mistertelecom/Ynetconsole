@@ -11,12 +11,15 @@
   import { duplicate, removeDevice, toggleFavorite } from "../../actions";
   import { api } from "../../api/client";
   import type { Device } from "../../api/types";
+  import { commandOf, jumpsOf } from "../../domain/path";
   import { groupPath } from "../../domain/tree";
   import { localeTag, t, type Key } from "../../i18n";
   import { inventory } from "../../stores/inventory";
   import { connect } from "../../stores/sessions";
   import { notify } from "../../stores/toasts";
   import { editDevice, selection } from "../../stores/ui";
+  import ConnectionPath from "./ConnectionPath.svelte";
+  import DeviceMark from "./DeviceMark.svelte";
 
   let { device }: { device: Device } = $props();
 
@@ -26,15 +29,7 @@
   const keyPath = $derived(credential?.privateKeyPath ?? device.privateKeyPath);
   const group = $derived(groupPath($inventory.groups, device.groupId).join(" / "));
 
-  /**
-   * Comando equivalente, para colar num terminal. Nunca inclui a senha; um
-   * usuário com caracteres que o shell interpretaria fica de fora.
-   */
-  const command = $derived(
-    device.protocol === "telnet"
-      ? `telnet ${device.host} ${device.port}`
-      : `ssh -p ${device.port} ${/^[\p{L}\p{N}_.@+][\p{L}\p{N}_.@+-]*$/u.test(username) ? `-l ${username} ` : ""}${device.host}`,
-  );
+  const command = $derived(commandOf(device, jumpsOf($inventory.devices, device), $inventory.credentials));
 
   async function copy(text: string, done: Key) {
     try {
@@ -63,7 +58,8 @@
   >
     <ArrowLeft size={16} />
   </button>
-  <span class="h-4 w-1 flex-none rounded-full" style:background={device.color ?? "var(--color-edge)"}></span>
+  {#if device.color}<span class="h-4 w-1 flex-none rounded-full" style:background={device.color}></span>{/if}
+  <DeviceMark {device} size={15} tile live />
   <h2 class="min-w-0 truncate text-sm font-semibold" title={device.name}>{device.name}</h2>
   <span
     class="flex-none rounded border px-1.5 font-mono text-[10.5px]
@@ -83,7 +79,7 @@
   </button>
 
   <div class="ml-auto flex flex-none gap-1.5">
-    <button type="button" class="btn btn-primary" onclick={() => connect(device)}>
+    <button type="button" class="btn btn-go" onclick={() => connect(device)}>
       <Play size={13} /> {$t("Conectar")}
     </button>
     <button type="button" class="btn" onclick={() => editDevice(device)}>
@@ -110,6 +106,8 @@
         </p>
       </div>
     {/if}
+
+    <ConnectionPath {device} />
 
     <div class="mb-5 flex items-center gap-2 rounded border border-line bg-panel px-3 py-2">
       <code class="selectable min-w-0 flex-1 truncate font-mono text-[13px]" title={command}>{command}</code>

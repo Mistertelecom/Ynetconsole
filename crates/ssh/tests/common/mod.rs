@@ -69,7 +69,7 @@ impl User {
             while let Some(question) = questions.recv().await {
                 tokio::time::sleep(script.think).await;
                 match question {
-                    Question::HostKey { key, reply } => {
+                    Question::HostKey { key, reply, .. } => {
                         log.lock().unwrap().push(Seen::HostKey(key));
                         let _ = reply.send(script.trust_host_key);
                     }

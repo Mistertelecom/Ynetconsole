@@ -9,7 +9,8 @@ use tokio::time::{Instant, sleep, sleep_until};
 use ynetconsole_core::{AuthMethod, HostKeyPolicy, Protocol, pick, tr};
 use ynetconsole_manager::{ConnectionSpec, Manager};
 use ynetconsole_transport::{
-    Auth, CloseReason, Command, ConnectError, ConnectParams, Event, Link, Question, TerminalSize,
+    Asker, Auth, CloseReason, Command, ConnectError, ConnectParams, Event, Link, Question,
+    TerminalSize,
 };
 
 use crate::charset::Charset;
@@ -89,15 +90,17 @@ async fn lifecycle(
             Ok(link) => link,
             Err(error) => {
                 let message = error.to_string();
-                let outcome = match error {
+                let outcome = match error.cause() {
                     ConnectError::AuthFailed => "auth_failed",
                     ConnectError::Cancelled => "closed",
                     _ => "failed",
                 };
                 finish(&actor.manager, history.take(), outcome, Some(&message)).await;
                 // Só falha de rede se repete; senha recusada nunca.
-                let transient =
-                    matches!(error, ConnectError::Timeout | ConnectError::Unreachable(_));
+                let transient = matches!(
+                    error.cause(),
+                    ConnectError::Timeout | ConnectError::Unreachable(_)
+                );
                 if transient && *attempt > 0 && wait_to_retry(actor, attempt, &message).await {
                     continue;
                 }
@@ -195,45 +198,67 @@ fn params(spec: ConnectionSpec, size: TerminalSize) -> ConnectParams {
     }
 }
 
+/// Passa pelos saltos, se houver, e abre a sessão no destino.
+async fn open(
+    mut spec: ConnectionSpec,
+    size: TerminalSize,
+    asker: Asker,
+) -> Result<Link, ConnectError> {
+    let mut via = None;
+    let mut jumps = std::mem::take(&mut spec.jumps).into_iter().peekable();
+    while let Some(jump) = jumps.next() {
+        let next = &jumps.peek().unwrap_or(&spec).device;
+        let name = jump.device.name.clone();
+        let tunnel = ynetconsole_ssh::tunnel(
+            params(jump, size),
+            via.take(),
+            &next.host,
+            next.port,
+            asker.clone(),
+        );
+        via = Some(tunnel.await.map_err(|error| error.at_jump(&name))?);
+    }
+    match spec.device.protocol {
+        Protocol::Ssh => ynetconsole_ssh::connect_over(params(spec, size), via, asker).await,
+        Protocol::Telnet => ynetconsole_telnet::connect_over(params(spec, size), via).await,
+    }
+}
+
 async fn connect(actor: &mut Actor, spec: ConnectionSpec) -> Result<Link, ConnectError> {
     // O semáforo nunca é fechado.
     let _permit = actor.handshakes.clone().acquire_owned().await.ok();
-    let protocol = spec.device.protocol;
     let size = *actor.size.borrow_and_update();
-    let params = params(spec, size);
-    let (host, port) = (params.host.clone(), params.port);
-
     let (asker, mut questions) = mpsc::channel::<Question>(4);
-    let connecting = async {
-        match protocol {
-            Protocol::Ssh => ynetconsole_ssh::connect(params, asker).await,
-            Protocol::Telnet => ynetconsole_telnet::connect(params, asker).await,
-        }
-    };
+    let connecting = open(spec, size, asker);
     tokio::pin!(connecting);
     loop {
         tokio::select! {
             result = &mut connecting => return result,
-            Some(question) = questions.recv() => forward(actor, &host, port, question),
+            Some(question) = questions.recv() => forward(actor, question),
             // O que se digita antes de conectar é descartado, sem enfileirar.
             Some(_) = actor.input.recv() => {}
         }
     }
 }
 
-fn forward(actor: &Actor, host: &str, port: u16, question: Question) {
+fn forward(actor: &Actor, question: Question) {
     match question {
-        Question::HostKey { key, reply } => {
+        Question::HostKey {
+            host,
+            port,
+            key,
+            reply,
+        } => {
             let (algorithm, fingerprint) = (key.algorithm.clone(), key.fingerprint.clone());
             let question = actor.shared.ask(Pending::HostKey {
-                host: host.to_owned(),
+                host: host.clone(),
                 port,
                 key,
                 reply,
             });
             actor.sink.event(SessionEvent::HostKey {
                 question,
-                host: host.to_owned(),
+                host,
                 port,
                 algorithm,
                 fingerprint,

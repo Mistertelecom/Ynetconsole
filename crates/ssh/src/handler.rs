@@ -15,6 +15,8 @@ use crate::error::{HandlerError, lost_message};
 pub(crate) type LostReason = Arc<Mutex<Option<String>>>;
 
 pub(crate) struct ClientHandler {
+    pub(crate) host: String,
+    pub(crate) port: u16,
     pub(crate) known: Option<PublicKey>,
     pub(crate) strict: bool,
     pub(crate) asker: Asker,
@@ -63,7 +65,7 @@ impl ClientHandler {
             fingerprint: fingerprint(presented),
             openssh,
         };
-        if ask::confirm_host_key(&self.asker, &self.clock, key).await {
+        if ask::confirm_host_key(&self.asker, &self.clock, &self.host, self.port, key).await {
             Ok(())
         } else {
             Err(ConnectError::Cancelled)

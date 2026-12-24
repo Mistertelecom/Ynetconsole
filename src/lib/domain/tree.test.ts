@@ -33,6 +33,7 @@ function device(id: string, extra: Partial<Device> = {}): Device {
     terminalType: "xterm-256color",
     charset: "utf-8",
     legacySsh: false,
+    jumpDeviceId: null,
     favorite: false,
     createdAt: 0,
     updatedAt: 0,

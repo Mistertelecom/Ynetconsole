@@ -3,8 +3,9 @@
 use ynetconsole_core::{AuthMethod, CoreError, Device, Secret};
 use ynetconsole_db::history::{self, HistoryEntry, NewEntry};
 use ynetconsole_db::known_hosts::{self, KnownHost};
-use ynetconsole_db::{credentials, devices};
+use ynetconsole_db::{SqliteConnection, credentials, devices};
 
+use crate::device_service::check_jump;
 use crate::{Manager, Result, now_ms};
 
 /// Dados para abrir uma sessão, com o segredo já lido do cofre.
@@ -18,50 +19,89 @@ pub struct ConnectionSpec {
     /// Senha ou frase da chave; `None` quando não foi salva.
     pub secret: Option<Secret>,
     pub known_host_key: Option<String>,
+    /// Saltos SSH, na ordem em que se conecta. Vazio: conexão direta.
+    pub jumps: Vec<ConnectionSpec>,
+}
+
+/// Uma conexão lida do banco, ainda sem o segredo.
+struct Stored {
+    spec: ConnectionSpec,
+    secret_key: Option<String>,
+}
+
+async fn stored(conn: &mut SqliteConnection, device: Device) -> Result<Stored> {
+    let (username, auth_method, private_key_path, secret_key) = match &device.credential_id {
+        Some(id) => {
+            let credential = credentials::get(conn, id)
+                .await?
+                .ok_or(CoreError::NotFound("Credencial"))?;
+            (
+                credential.username,
+                credential.auth_method,
+                credential.private_key_path,
+                credential.has_secret.then(|| format!("credential:{id}")),
+            )
+        }
+        None => (
+            device.username.clone(),
+            device.auth_method,
+            device.private_key_path.clone(),
+            device.has_secret.then(|| format!("device:{}", device.id)),
+        ),
+    };
+    let known_host_key = known_hosts::get(conn, &device.host, device.port)
+        .await?
+        .map(|k| k.public_key);
+    Ok(Stored {
+        spec: ConnectionSpec {
+            device,
+            username,
+            auth_method,
+            private_key_path,
+            secret: None,
+            known_host_key,
+            jumps: Vec::new(),
+        },
+        secret_key,
+    })
 }
 
 impl Manager {
+    async fn with_secret(&self, stored: Stored) -> Result<ConnectionSpec> {
+        let mut spec = stored.spec;
+        if let Some(key) = stored.secret_key {
+            spec.secret = self.vault_call(move |v| v.get(&key)).await?;
+        }
+        Ok(spec)
+    }
+
     pub async fn connection_spec(&self, device_id: &str) -> Result<ConnectionSpec> {
         let mut tx = self.db.read().await?;
         let device = devices::get(&mut tx, device_id)
             .await?
             .ok_or(CoreError::NotFound("Dispositivo"))?;
-        let (username, auth_method, private_key_path, secret_key) = match &device.credential_id {
-            Some(id) => {
-                let credential = credentials::get(&mut tx, id)
-                    .await?
-                    .ok_or(CoreError::NotFound("Credencial"))?;
-                (
-                    credential.username,
-                    credential.auth_method,
-                    credential.private_key_path,
-                    credential.has_secret.then(|| format!("credential:{id}")),
-                )
-            }
-            None => (
-                device.username.clone(),
-                device.auth_method,
-                device.private_key_path.clone(),
-                device.has_secret.then(|| format!("device:{device_id}")),
-            ),
-        };
-        let known_host_key = known_hosts::get(&mut tx, &device.host, device.port)
-            .await?
-            .map(|k| k.public_key);
+        let mut next = device.jump_device_id.clone();
+        if let Some(jump) = &next {
+            // A cadeia pode ter mudado depois que este dispositivo foi salvo.
+            check_jump(&mut tx, Some(device_id), jump).await?;
+        }
+        let target = stored(&mut tx, device).await?;
+        let mut hops = Vec::new();
+        while let Some(id) = next.take() {
+            let jump = devices::get(&mut tx, &id)
+                .await?
+                .ok_or(CoreError::NotFound("Dispositivo"))?;
+            next = jump.jump_device_id.clone();
+            hops.push(stored(&mut tx, jump).await?);
+        }
         drop(tx);
 
-        let secret = match secret_key {
-            Some(key) => self.vault_call(move |v| v.get(&key)).await?,
-            None => None,
-        };
-        Ok(ConnectionSpec {
-            device,
-            username,
-            auth_method,
-            private_key_path,
-            secret,
-            known_host_key,
-        })
+        let mut spec = self.with_secret(target).await?;
+        // Do banco vem do mais perto do destino para fora; a conexão é ao contrário.
+        for hop in hops.into_iter().rev() {
+            spec.jumps.push(self.with_secret(hop).await?);
+        }
+        Ok(spec)
     }
 
     /// Registra a chave que o usuário aceitou.

@@ -6,11 +6,10 @@ use std::io;
 use std::time::Duration;
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 use tokio::time::{Instant, sleep_until};
 use ynetconsole_core::{pick, tr};
-use ynetconsole_transport::{CloseReason, Command, Event, LINK_BUFFER, Link};
+use ynetconsole_transport::{BoxStream, CloseReason, Command, Event, LINK_BUFFER, Link};
 use zeroize::Zeroize;
 
 use crate::autologin::AutoLogin;
@@ -60,7 +59,7 @@ impl Outbox {
 }
 
 pub(crate) fn spawn(
-    stream: TcpStream,
+    stream: BoxStream,
     parser: Parser,
     login: Option<AutoLogin>,
     keepalive: Option<Duration>,
@@ -80,14 +79,14 @@ async fn wait_until(at: Option<Instant>) {
 }
 
 async fn run(
-    stream: TcpStream,
+    stream: BoxStream,
     mut parser: Parser,
     mut login: Option<AutoLogin>,
     keepalive: Option<Duration>,
     mut commands: mpsc::Receiver<Command>,
     events: mpsc::Sender<Event>,
 ) {
-    let (mut reader, mut writer) = stream.into_split();
+    let (mut reader, mut writer) = tokio::io::split(stream);
     let mut inbuf = vec![0u8; READ_BUFFER];
     let mut outbox = Outbox::default();
     // Um bloco já lido e ainda não entregue: enquanto existir, não lê mais, e

@@ -11,7 +11,7 @@
     <a href="https://github.com/Mistertelecom/Ynetconsole/actions/workflows/ynetconsole.yml">
       <img alt="CI Status" src="https://github.com/Mistertelecom/Ynetconsole/actions/workflows/ynetconsole.yml/badge.svg" />
     </a>
-    <img alt="Version 0.3.0" src="https://img.shields.io/badge/version-0.3.0-93b4f5?style=flat-square" />
+    <img alt="Version 0.4.0" src="https://img.shields.io/badge/version-0.4.0-93b4f5?style=flat-square" />
     <img alt="Rust 10 crates" src="https://img.shields.io/badge/Rust-10_crates-b7410e?style=flat-square" />
     <img alt="Tauri 2 Desktop" src="https://img.shields.io/badge/Desktop-Tauri_2-24c8db?style=flat-square" />
     <a href="LICENSE">
@@ -33,14 +33,15 @@
 > Ynetconsole runs on **Windows and Linux**; macOS is not supported for now.
 > The interface is available in **English and Brazilian Portuguese**: it follows the system language and
 > can be changed in **Settings**. Connections were tested against lab servers (the project's
-> own and [AsyncSSH](https://github.com/ronf/asyncssh)), **not yet against physical network equipment**.
+> own and [AsyncSSH](https://github.com/ronf/asyncssh)) and MikroTik, Cisco and Linux equipment in production.
+> Other vendors still need testing.
 
 ## Visual Tour
 
 <div align="center">
-  <img src="docs/img/terminal.png" alt="SSH and Telnet sessions in tabs" width="100%" />
+  <img src="docs/img/terminal.png" alt="Two SSH sessions side by side" width="100%" />
   <br />
-  <sub>Sessions in tabs, with the connection state of each one. All data shown is fictitious.</sub>
+  <sub>Two sessions side by side, with the connection state of each one. All data shown is fictitious.</sub>
   <br /><br />
   <img src="docs/img/devices.png" alt="Device tree with groups and the device table" width="100%" />
   <br />
@@ -61,11 +62,15 @@
 - **Old equipment:** SHA-1 key exchange, CBC ciphers and `ssh-rsa` are off by default and enabled per device.
 - **Telnet** with option negotiation (terminal type, window size, echo), Latin-1 or UTF-8, and automatic
   login when the device has a saved password.
+- **SSH jump:** reach a device through another one (up to 4 in a row), including Telnet behind an SSH jump.
+  The key of every server on the way is checked.
 - **Tabs** (up to 100 sessions), duplicate, reconnect with backoff after a drop. A rejected password is
   never retried automatically, so routers and OLTs do not lock you out.
 
 **Terminal**
 
+- **Split panes:** drag a device or a tab to one side of an open terminal to watch several at once.
+  Resize by the line between them; double-click it to make them equal.
 - xterm.js with colors and Unicode, search, clickable links (`Ctrl`+click), resize forwarded to the device.
 - **Highlighting** of IPs, MACs, interfaces, link states and measures in output that arrives without
   color. Only the display changes: copy, search and the device's own colors are untouched.
@@ -77,6 +82,7 @@
 **Inventory**
 
 - Devices, groups and subgroups with drag and drop, favorites, vendor and tag views, search.
+- Vendor symbols and colors, a filter by vendor, and a dot on devices with an open session.
 - Saved credentials shared by many devices. A credential in use cannot be deleted.
 - JSON and CSV export and import (**passwords are never exported**), database backup and restore.
 - Connection history.
@@ -196,11 +202,11 @@ names and descriptions are readable by anyone with access to your user profile. 
 
 Planning, foundation, inventory, SSH and Telnet, terminal and packaging are done. Still open:
 
-- Validate with physical routers, switches and OLTs of different vendors.
+- Validate with more vendors, especially OLTs.
 - Long-running tests (hours) and memory measurement with many open sessions.
 - Code signing.
 - Testing the Linux packages by hand on real distributions.
-- Saving session output to a file, command history and split panes.
+- Saving session output to a file, and command history.
 
 ## Documentation
 

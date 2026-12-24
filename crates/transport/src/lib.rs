@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use thiserror::Error;
+use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::{mpsc, oneshot};
 use ynetconsole_core::{Secret, pick, tr};
 
@@ -47,6 +48,11 @@ pub struct ConnectParams {
     pub legacy_algorithms: bool,
 }
 
+/// Conexão já aberta por onde o protocolo fala: TCP ou um túnel por salto SSH.
+pub trait Stream: AsyncRead + AsyncWrite + Send + Unpin {}
+impl<T: AsyncRead + AsyncWrite + Send + Unpin> Stream for T {}
+pub type BoxStream = Box<dyn Stream>;
+
 /// Chave apresentada por um servidor ainda desconhecido.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HostKey {
@@ -69,6 +75,9 @@ pub struct Prompt {
 pub enum Question {
     /// `true` confia na chave; quem responde também a grava.
     HostKey {
+        /// De quem é a chave: o destino ou um dos saltos.
+        host: String,
+        port: u16,
         key: HostKey,
         reply: oneshot::Sender<bool>,
     },
@@ -152,4 +161,31 @@ pub enum ConnectError {
     KeyFile(String),
     #[error("{}", tr!("Falha no protocolo: {e}", "Protocol failure: {e}", e = .0))]
     Protocol(String),
+    /// Falha em um salto SSH do caminho, não no destino.
+    #[error("{}", tr!("Salto {name}: {error}", "Jump {name}: {error}", name = name, error = error))]
+    Jump {
+        name: String,
+        error: Box<ConnectError>,
+    },
+}
+
+impl ConnectError {
+    /// Diz em qual salto foi. Um cancelamento continua sendo só isso.
+    pub fn at_jump(self, name: &str) -> Self {
+        match self {
+            Self::Cancelled => Self::Cancelled,
+            error => Self::Jump {
+                name: name.to_owned(),
+                error: Box::new(error),
+            },
+        }
+    }
+
+    /// O motivo, sem o nome do salto.
+    pub fn cause(&self) -> &Self {
+        match self {
+            Self::Jump { error, .. } => error.cause(),
+            error => error,
+        }
+    }
 }

@@ -7,8 +7,8 @@
   import Star from "@lucide/svelte/icons/star";
 
   import { t } from "../../i18n";
-  import { tabs } from "../../stores/sessions";
-  import { selection, view, type View } from "../../stores/ui";
+  import { liveDevices, tabs } from "../../stores/sessions";
+  import { dragging, selection, view, type View } from "../../stores/ui";
 
   const top = [
     { id: "devices", label: "Dispositivos", icon: Server },
@@ -34,11 +34,17 @@
         {active ? 'bg-raised text-ink' : 'text-faint hover:bg-surface hover:text-ink'}"
       aria-current={active ? "page" : undefined}
       onclick={() => open(entry.id)}
+      ondragenter={() => {
+        // Arrastar um dispositivo até aqui mostra as sessões, para soltar nelas.
+        if (entry.id === "terminal" && $dragging?.kind === "device") open("terminal");
+      }}
     >
-      <entry.icon size={18} strokeWidth={1.75} />
+      {#if active}<span class="absolute inset-y-2 -left-1 w-[2px] bg-accent" aria-hidden="true"></span>{/if}
+      <entry.icon size={18} strokeWidth={1.75} class={active ? "text-accent" : ""} />
       {$t(entry.label)}
       {#if entry.id === "terminal" && $tabs.length}
-        <span class="absolute top-1 right-2 rounded-full bg-accent-soft px-1 text-[10px] text-ink tabular-nums">{$tabs.length}</span>
+        <span class="absolute top-1 right-2 rounded-full px-1 text-[10px] tabular-nums
+            {[...$liveDevices.values()].includes('connected') ? 'bg-ok/20 text-ok' : 'bg-edge/60 text-dim'}">{$tabs.length}</span>
       {/if}
     </button>
   {/snippet}

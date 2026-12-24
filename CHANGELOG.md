@@ -3,6 +3,48 @@
 Cada versão traz os mesmos pontos em português e inglês.
 Every version carries the same points in Portuguese and English.
 
+## 0.4.0
+
+### Português
+
+**Novo**
+- Vários terminais na mesma tela: arraste um dispositivo da lista, ou uma aba, para um dos lados de um
+  terminal aberto e solte. Dá para dividir em quantas janelas couberem, redimensionar pela linha entre
+  elas e deixar uma sozinha de novo. As conexões continuam as mesmas.
+- Salto SSH: um dispositivo pode ser alcançado por dentro de outro (até 4 em sequência), em SSH ou
+  Telnet. A chave de cada servidor do caminho é conferida, e um erro diz em qual salto foi.
+- Símbolo e cor de cada fabricante na árvore, na tabela, nas abas e no histórico, com um ponto nos
+  equipamentos com sessão aberta. A tabela filtra por fabricante. São 48 fabricantes e sistemas.
+- Os detalhes do dispositivo mostram o caminho da conexão.
+
+**Mudou**
+- Fundo preto.
+- Um dispositivo pode ser arrastado também nas visões por fabricante e por tag, para abrir a sessão.
+
+**Corrigido**
+- O destaque do terminal pintava "up", "down" e "disabled" no rodapé do paginador e na legenda do RouterOS.
+- O contador de Sessões ficava verde mesmo sem nenhuma sessão conectada.
+
+### English
+
+**New**
+- Several terminals on one screen: drag a device from the list, or a tab, to one side of an open terminal
+  and drop it. Split into as many panes as fit, resize them by the line between them, and show one on its
+  own again. The connections stay the same.
+- SSH jump: a device can be reached through another one (up to 4 in a row), over SSH or Telnet. The key
+  of every server on the way is checked, and an error names the jump that failed.
+- Vendor symbol and color in the tree, table, tabs and history, with a dot on devices that have an open
+  session. The table filters by vendor. It knows 48 vendors and systems.
+- Device details show the connection path.
+
+**Changed**
+- Black background.
+- Devices can also be dragged in the vendor and tag views, to open a session.
+
+**Fixed**
+- Terminal highlighting colored "up", "down" and "disabled" in the RouterOS pager footer and legend.
+- The Sessions counter was green even with no connected session.
+
 ## 0.3.0
 
 ### Português

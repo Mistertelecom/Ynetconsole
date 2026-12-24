@@ -1,7 +1,8 @@
 //! Cliente SSH do Ynetconsole.
 //!
 //! [`connect`] abre a conexão (TCP, chave do servidor, autenticação, PTY e
-//! shell) e devolve um [`Link`]. Enquanto o consumidor não lê `events`, o
+//! shell) e devolve um [`Link`]; [`tunnel`] usa um servidor SSH como salto.
+//! Enquanto o consumidor não lê `events`, o
 //! cliente também não lê o socket.
 
 mod algorithms;
@@ -12,6 +13,7 @@ mod error;
 mod handler;
 mod keyfile;
 mod link;
+mod tunnel;
 
 use std::sync::{Arc, Mutex};
 
@@ -20,7 +22,7 @@ use russh::client::{self, Handle, Msg};
 use russh::keys::PublicKey;
 use tokio::net::TcpStream;
 use ynetconsole_core::pick;
-use ynetconsole_transport::{Asker, ConnectError, ConnectParams, Link};
+use ynetconsole_transport::{Asker, BoxStream, ConnectError, ConnectParams, Link};
 
 use crate::auth::AuthContext;
 use crate::clock::Clock;
@@ -32,32 +34,79 @@ use crate::handler::{ClientHandler, LostReason};
 /// shell; o tempo esperando o usuário responder uma [`ynetconsole_transport::Question`]
 /// não conta.
 pub async fn connect(params: ConnectParams, asker: Asker) -> Result<Link, ConnectError> {
-    // Chave registrada ilegível é um defeito do cadastro: não conecta.
-    let known = params
-        .known_host_key
-        .as_deref()
-        .map(parse_known_key)
-        .transpose()?;
-    // Arquivo de chave inválido ou frase errada: falha antes de tocar na rede.
-    // Com prazo: um disco ou compartilhamento que não responde não trava a aba.
-    let prepared = tokio::time::timeout(params.connect_timeout, auth::prepare(&params))
-        .await
-        .map_err(|_| {
-            ConnectError::KeyFile(
-                pick(
-                    "o arquivo da chave não respondeu a tempo",
-                    "the key file did not respond in time",
-                )
-                .into(),
-            )
-        })??;
+    connect_over(params, None, asker).await
+}
 
-    tracing::debug!(host = %params.host, port = params.port, "SSH: conectando");
+/// Como [`connect`], falando por `via` (um túnel) em vez de abrir o TCP.
+pub async fn connect_over(
+    params: ConnectParams,
+    via: Option<BoxStream>,
+    asker: Asker,
+) -> Result<Link, ConnectError> {
+    let ready = Ready::check(&params).await?;
     let clock = Clock::start(params.connect_timeout);
-    let session = establish(&params, &asker, &clock, known, prepared);
+    let session = async {
+        let (handle, lost) = login(&params, &asker, &clock, via, ready).await?;
+        let channel = open_shell(&handle, &params).await?;
+        Ok(link::spawn(handle, channel, lost))
+    };
     tokio::select! {
         result = session => result,
         () = clock.expired() => Err(ConnectError::Timeout),
+    }
+}
+
+/// Salto SSH: entra em `params` e pede a ele uma conexão com `host:port`.
+///
+/// O salto só repassa bytes: a chave e a senha do destino são tratadas daqui,
+/// pela conexão feita por dentro do túnel. Descartar o túnel encerra o salto.
+pub async fn tunnel(
+    params: ConnectParams,
+    via: Option<BoxStream>,
+    host: &str,
+    port: u16,
+    asker: Asker,
+) -> Result<BoxStream, ConnectError> {
+    let ready = Ready::check(&params).await?;
+    let clock = Clock::start(params.connect_timeout);
+    let session = async {
+        let (handle, _) = login(&params, &asker, &clock, via, ready).await?;
+        tunnel::open(handle, host, port).await
+    };
+    tokio::select! {
+        result = session => result,
+        () = clock.expired() => Err(ConnectError::Timeout),
+    }
+}
+
+/// O que se confere antes de tocar na rede.
+struct Ready {
+    known: Option<PublicKey>,
+    prepared: auth::PreparedAuth,
+}
+
+impl Ready {
+    async fn check(params: &ConnectParams) -> Result<Self, ConnectError> {
+        // Chave registrada ilegível é um defeito do cadastro: não conecta.
+        let known = params
+            .known_host_key
+            .as_deref()
+            .map(parse_known_key)
+            .transpose()?;
+        // Arquivo de chave inválido ou frase errada: falha antes de tocar na rede.
+        // Com prazo: um disco ou compartilhamento que não responde não trava a aba.
+        let prepared = tokio::time::timeout(params.connect_timeout, auth::prepare(params))
+            .await
+            .map_err(|_| {
+                ConnectError::KeyFile(
+                    pick(
+                        "o arquivo da chave não respondeu a tempo",
+                        "the key file did not respond in time",
+                    )
+                    .into(),
+                )
+            })??;
+        Ok(Self { known, prepared })
     }
 }
 
@@ -73,18 +122,26 @@ fn parse_known_key(line: &str) -> Result<PublicKey, ConnectError> {
     })
 }
 
-async fn establish(
+/// Handshake, conferência da chave do servidor e autenticação.
+async fn login(
     params: &ConnectParams,
     asker: &Asker,
     clock: &Arc<Clock>,
-    known: Option<PublicKey>,
-    prepared: auth::PreparedAuth,
-) -> Result<Link, ConnectError> {
+    via: Option<BoxStream>,
+    ready: Ready,
+) -> Result<(Handle<ClientHandler>, LostReason), ConnectError> {
+    tracing::debug!(host = %params.host, port = params.port, tunnel = via.is_some(), "SSH: conectando");
+    let Ready { known, prepared } = ready;
     let config = Arc::new(algorithms::client_config(params, known.as_ref()));
-    let stream = open_tcp(&params.host, params.port).await?;
+    let stream: BoxStream = match via {
+        Some(stream) => stream,
+        None => Box::new(open_tcp(&params.host, params.port).await?),
+    };
 
     let lost: LostReason = Arc::new(Mutex::new(None));
     let handler = ClientHandler {
+        host: params.host.clone(),
+        port: params.port,
         known,
         strict: params.strict_host_key,
         asker: asker.clone(),
@@ -105,9 +162,7 @@ async fn establish(
         },
     )
     .await?;
-
-    let channel = open_shell(&handle, params).await?;
-    Ok(link::spawn(handle, channel, lost))
+    Ok((handle, lost))
 }
 
 /// Resolve o nome e tenta cada endereço em ordem.

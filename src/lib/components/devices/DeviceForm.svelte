@@ -6,6 +6,7 @@
   import { api, asCommandError } from "../../api/client";
   import type { Device } from "../../api/types";
   import { createDraft, DEFAULT_PORTS, toInput } from "../../domain/draft";
+  import { jumpCandidates } from "../../domain/path";
   import { byName, groupPath } from "../../domain/tree";
   import { t, type Key } from "../../i18n";
   import { askConfirm } from "../../stores/dialogs";
@@ -51,6 +52,15 @@
   const groupOptions = $derived(
     $inventory.groups
       .map((g) => ({ id: g.id, name: groupPath($inventory.groups, g.id).join(" / ") }))
+      .sort(byName),
+  );
+  const jumpOptions = $derived(
+    jumpCandidates($inventory.devices, device?.id ?? null)
+      .map((d) => ({
+        id: d.id,
+        // Nome repetido entre clientes é comum: o grupo e o endereço desempatam.
+        name: `${[...groupPath($inventory.groups, d.groupId), d.name].join(" / ")} (${d.host})`,
+      }))
       .sort(byName),
   );
   const vendors = $derived([...new Set($inventory.devices.map((d) => d.vendor).filter(Boolean))].sort());
@@ -160,6 +170,23 @@
         <select class="input" bind:value={draft.groupId} aria-invalid={invalid}>
           <option value="">{$t("Sem grupo")}</option>
           {#each groupOptions as option (option.id)}
+            <option value={option.id}>{option.name}</option>
+          {/each}
+        </select>
+      {/snippet}
+    </Field>
+
+    <Field
+      label={$t("Salto SSH")}
+      error={errors.jumpDeviceId}
+      hint={draft.jumpDeviceId
+        ? $t("Entra primeiro neste equipamento e, por dentro dele, chega ao destino. Ele precisa permitir encaminhamento TCP.")
+        : undefined}
+    >
+      {#snippet children(invalid)}
+        <select class="input" bind:value={draft.jumpDeviceId} aria-invalid={invalid}>
+          <option value="">{$t("Conexão direta, sem salto")}</option>
+          {#each jumpOptions as option (option.id)}
             <option value={option.id}>{option.name}</option>
           {/each}
         </select>

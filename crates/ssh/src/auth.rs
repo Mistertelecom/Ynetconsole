@@ -256,11 +256,13 @@ async fn keyboard_interactive(
                         echo: p.echo,
                     })
                     .collect();
-                let title = if name.trim().is_empty() {
-                    auth_title(parts.host)
+                // O título é nosso: um salto não pode se passar pelo destino.
+                let instructions = if name.trim().is_empty() {
+                    instructions
                 } else {
-                    name
+                    format!("{name}\n{instructions}").trim_end().to_owned()
                 };
+                let title = auth_title(parts.host);
                 ask::input(parts.asker, parts.clock, title, instructions, questions)
                     .await?
                     .iter()

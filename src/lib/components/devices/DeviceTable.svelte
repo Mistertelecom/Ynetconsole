@@ -7,11 +7,14 @@
   import { deviceMenu, toggleFavorite } from "../../actions";
   import type { Device } from "../../api/types";
   import { byName, compareText, filterDevices, groupPath, subtreeIds } from "../../domain/tree";
+  import { countVendors, vendorKey } from "../../domain/vendors";
   import { localeTag, t, type Key } from "../../i18n";
   import { openMenu } from "../../stores/dialogs";
   import { inventory } from "../../stores/inventory";
   import { connect } from "../../stores/sessions";
   import { newDevice, query, selection, view } from "../../stores/ui";
+  import DeviceMark from "./DeviceMark.svelte";
+  import VendorStrip from "./VendorStrip.svelte";
 
   let { groupId }: { groupId: string | null } = $props();
 
@@ -29,6 +32,12 @@
     return devices;
   });
 
+  const vendors = $derived(countVendors(inScope));
+  let picked = $state<string | null>(null);
+  // Vale só enquanto o fabricante existe no grupo em vista.
+  const vendor = $derived(vendors.some((v) => v.key === picked) ? picked : null);
+  const nameOf = $derived(new Map($inventory.devices.map((d) => [d.id, d.name])));
+
   const rows = $derived.by(() => {
     void $localeTag;
     const value = (d: Device) =>
@@ -39,7 +48,8 @@
           : sortBy === "vendor"
             ? `${d.vendor} ${d.model}`
             : d.name;
-    return filterDevices(inScope, $inventory.groups, $query).sort(
+    const devices = vendor === null ? inScope : inScope.filter((d) => vendorKey(d) === vendor);
+    return filterDevices(devices, $inventory.groups, $query).sort(
       (a, b) => (ascending ? 1 : -1) * (compareText(value(a), value(b)) || byName(a, b)),
     );
   });
@@ -70,12 +80,16 @@
 <header class="flex h-11 flex-none items-center gap-3 border-b border-line px-4">
   <h2 class="min-w-0 truncate text-sm font-semibold">{title}</h2>
   <span class="flex-none text-faint tabular-nums">
-    {$query ? $t("{shown} de {total}", { shown: rows.length, total: inScope.length }) : inScope.length}
+    {$query || vendor !== null ? $t("{shown} de {total}", { shown: rows.length, total: inScope.length }) : inScope.length}
   </span>
   <button type="button" class="btn ml-auto" onclick={() => newDevice(groupId)}>
     <Plus size={14} /> {$t("Novo dispositivo")}
   </button>
 </header>
+
+{#if vendors.length > 1}
+  <VendorStrip counts={vendors} bind:value={() => vendor, (value) => (picked = value)} />
+{/if}
 
 {#if rows.length === 0}
   <div class="m-auto flex max-w-sm flex-col items-center gap-3 p-6 text-center">
@@ -145,13 +159,21 @@
               </button>
             </td>
             <td class="truncate px-2 font-medium" title={device.name}>
-              <span
-                class="mr-2 inline-block h-3 w-[3px] rounded-full align-[-1px]"
-                style:background={device.color ?? "var(--color-edge)"}
-              ></span>{device.name}
+              <span class="flex items-center gap-2.5">
+                <DeviceMark {device} size={14} tile live />
+                <span class="min-w-0 truncate">{device.name}</span>
+                {#if device.color}
+                  <span class="h-3 w-[3px] flex-none rounded-full" style:background={device.color}></span>
+                {/if}
+              </span>
             </td>
             <td class="truncate px-2 font-mono text-[12px] text-dim" title="{device.host}:{device.port}">
               {device.host}<span class="text-faint">:{device.port}</span>
+              {#if device.jumpDeviceId}
+                <span class="ml-1.5 text-[11px] text-accent" title={$t("via {name}", { name: nameOf.get(device.jumpDeviceId) ?? "?" })}
+                  >↳ {nameOf.get(device.jumpDeviceId) ?? "?"}</span
+                >
+              {/if}
             </td>
             <td class="truncate px-2 text-dim" title={groupPath($inventory.groups, device.groupId).join(" / ")}>
               {groupPath($inventory.groups, device.groupId).join(" / ") || "—"}

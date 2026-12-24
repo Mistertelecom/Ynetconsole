@@ -24,6 +24,7 @@ export interface DeviceDraft {
   terminalType: string;
   charset: string;
   legacySsh: boolean;
+  jumpDeviceId: string;
 }
 
 export const DEFAULT_PORTS = { ssh: 22, telnet: 23 } as const;
@@ -58,6 +59,7 @@ export function createDraft(
       terminalType: "xterm-256color",
       charset: "utf-8",
       legacySsh: false,
+      jumpDeviceId: "",
     };
   }
   const credential = credentials.find((c) => c.id === device.credentialId);
@@ -70,6 +72,7 @@ export function createDraft(
     clearPassword: false,
     tags: device.tags.join(", "),
     color: device.color ?? "",
+    jumpDeviceId: device.jumpDeviceId ?? "",
   };
 }
 
@@ -99,5 +102,6 @@ export function toInput(draft: DeviceDraft): DeviceInput {
     terminalType: draft.terminalType,
     charset: draft.charset,
     legacySsh: draft.protocol === "ssh" && draft.legacySsh,
+    jumpDeviceId: draft.jumpDeviceId || null,
   };
 }

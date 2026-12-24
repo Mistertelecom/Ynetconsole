@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Columns2 from "@lucide/svelte/icons/columns-2";
   import X from "@lucide/svelte/icons/x";
 
   import { STATE_LABELS } from "../../domain/terminal";
@@ -10,15 +11,18 @@
     activeTab,
     closeOthers,
     closeTab,
+    detachTab,
     duplicateTab,
     moveTab,
     reconnect,
     sessionOf,
     tabs,
+    visibleTabs,
     type Tab,
   } from "../../stores/sessions";
+  import { dragging } from "../../stores/ui";
 
-  let dragged: number | null = null;
+  import DeviceMark from "../devices/DeviceMark.svelte";
 
   // Cor do dispositivo, quando ele tem uma; senão a do protocolo.
   const accentOf = (tab: Tab) =>
@@ -31,6 +35,9 @@
     openMenu(event, [
       { label: $t("Duplicar aba"), run: () => duplicateTab(tab.key) },
       { label: $t("Reconectar"), run: () => reconnect(tab.key) },
+      ...($visibleTabs.has(tab.key) && $visibleTabs.size > 1
+        ? [{ label: $t("Deixar sozinha na tela"), run: () => detachTab(tab.key) }]
+        : []),
       { label: $t("Fechar as outras"), run: () => void closeOthers(tab.key), separator: true },
       { label: $t("Fechar"), run: () => void closeTab(tab.key), danger: true },
     ]);
@@ -40,20 +47,24 @@
 <div class="flex h-10 flex-none items-stretch overflow-x-auto border-b border-line bg-rail" role="tablist" aria-label={$t("Sessões")}>
   {#each $tabs as tab (tab.key)}
     {@const selected = tab.key === $activeTab}
+    {@const shown = $visibleTabs.has(tab.key)}
     <div
       class="group flex max-w-56 min-w-36 flex-none items-center gap-2 border-t-2 border-r border-r-line pr-1 pl-3
-        {selected ? 'bg-panel text-ink' : 'border-t-transparent text-dim hover:bg-surface'}"
+        {selected ? 'bg-panel text-ink' : shown ? 'border-t-edge bg-panel text-dim hover:bg-surface' : 'border-t-transparent text-dim hover:bg-surface'}"
       style:border-top-color={selected ? accentOf(tab) : undefined}
       role="presentation"
       draggable="true"
-      ondragstart={() => (dragged = tab.key)}
-      ondragover={(e) => dragged !== null && e.preventDefault()}
+      ondragstart={(e) => {
+        dragging.set({ kind: "tab", key: tab.key });
+        e.dataTransfer?.setData("application/x-ynetconsole", String(tab.key));
+      }}
+      ondragover={(e) => $dragging?.kind === "tab" && e.preventDefault()}
       ondrop={(e) => {
         e.preventDefault();
-        if (dragged !== null) moveTab(dragged, tab.key);
-        dragged = null;
+        if ($dragging?.kind === "tab") moveTab($dragging.key, tab.key);
+        dragging.set(null);
       }}
-      ondragend={() => (dragged = null)}
+      ondragend={() => dragging.set(null)}
       oncontextmenu={(e) => menu(e, tab)}
     >
       <button
@@ -74,7 +85,9 @@
             {tab.state === 'connected' ? 'shadow-[0_0_6px_var(--color-ok)]' : ''}
             {tab.state === 'connecting' || tab.state === 'reconnecting' ? 'animate-pulse' : ''}"
         ></span>
+        <DeviceMark device={$inventory.devices.find((d) => d.id === tab.deviceId)} size={13} />
         <span class="min-w-0 flex-1 truncate {tab.unread ? 'font-semibold text-accent' : ''}">{tab.title}</span>
+        {#if shown && $visibleTabs.size > 1}<Columns2 size={12} class="flex-none text-faint" />{/if}
         {#if tab.protocol === "telnet"}<span class="font-mono text-[10px] text-warn">TEL</span>{/if}
       </button>
       <button

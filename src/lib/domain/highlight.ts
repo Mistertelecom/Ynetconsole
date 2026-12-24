@@ -20,6 +20,9 @@ export interface Highlight {
 /** Linhas maiores que isto não são analisadas. */
 const MAX_LINE = 1000;
 
+/** Rodapé do paginador e legenda do RouterOS: "up", "down" e "DISABLED" ali não são estado. */
+const NOT_STATUS = /^\s*(?:-- \[|Flags: )/;
+
 const word = (list: string) => new RegExp(`(?<![\\w-])(?:${list})(?![\\w-])`, "gi");
 
 // A ordem é a prioridade: o primeiro que ocupar um trecho fica com ele.
@@ -60,7 +63,7 @@ const RULES: [HighlightKind, RegExp][] = [
 ];
 
 export function findHighlights(line: string): Highlight[] {
-  if (line.length > MAX_LINE) return [];
+  if (line.length > MAX_LINE || NOT_STATUS.test(line)) return [];
   const taken = new Uint8Array(line.length);
   const found: Highlight[] = [];
   for (const [kind, rule] of RULES) {

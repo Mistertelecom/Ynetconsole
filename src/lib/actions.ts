@@ -6,7 +6,7 @@ import type { Device, Group } from "./api/types";
 import { tr } from "./i18n";
 import { askConfirm, askText, type MenuItem } from "./stores/dialogs";
 import { inventory, mutate } from "./stores/inventory";
-import { connect } from "./stores/sessions";
+import { activeTab, connect } from "./stores/sessions";
 import { editDevice, newDevice, selection } from "./stores/ui";
 
 export function toggleFavorite(device: Device) {
@@ -86,8 +86,12 @@ export async function removeGroup(group: Group) {
 }
 
 export function deviceMenu(device: Device): MenuItem[] {
+  const beside = get(activeTab);
   return [
     { label: tr("Conectar"), run: () => connect(device) },
+    ...(beside === null
+      ? []
+      : [{ label: tr("Abrir ao lado da sessão atual"), run: () => connect(device, { target: beside, side: "right" }) }]),
     { label: tr("Editar"), run: () => editDevice(device), separator: true },
     { label: tr("Duplicar"), run: () => void duplicate(device) },
     {

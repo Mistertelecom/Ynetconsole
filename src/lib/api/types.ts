@@ -34,6 +34,8 @@ export interface Device {
   charset: string;
   /** Aceita algoritmos SSH antigos neste dispositivo. */
   legacySsh: boolean;
+  /** Dispositivo SSH por dentro do qual este é alcançado. */
+  jumpDeviceId: string | null;
   favorite: boolean;
   createdAt: number;
   updatedAt: number;

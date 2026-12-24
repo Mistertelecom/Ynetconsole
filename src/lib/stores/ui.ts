@@ -4,6 +4,10 @@ import { writable } from "svelte/store";
 import type { Credential, Device } from "../api/types";
 import type { GroupBy } from "../domain/tree";
 
+/** O que está sendo arrastado: grupo ou dispositivo da árvore, ou uma aba. */
+export type Dragging = { kind: "group" | "device"; id: string } | { kind: "tab"; key: number };
+export const dragging = writable<Dragging | null>(null);
+
 export type View =
   | "devices"
   | "favorites"

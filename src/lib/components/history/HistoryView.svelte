@@ -9,6 +9,8 @@
   import { connect } from "../../stores/sessions";
   import { notify } from "../../stores/toasts";
 
+  import DeviceMark from "../devices/DeviceMark.svelte";
+
   let entries = $state<HistoryEntry[] | null>(null);
 
   async function load() {
@@ -83,7 +85,12 @@
           {const outcome = $derived(entry.outcome ? outcomes[entry.outcome] : null)}
           <tr class="h-9 border-b border-line/60 hover:bg-surface">
             <td class="px-4 text-dim tabular-nums">{date.format(entry.startedAt)}</td>
-            <td class="truncate px-2 font-medium" title={entry.deviceName}>{entry.deviceName}</td>
+            <td class="px-2 font-medium" title={entry.deviceName}>
+              <span class="flex items-center gap-2">
+                <DeviceMark {device} size={14} />
+                <span class="min-w-0 truncate">{entry.deviceName}</span>
+              </span>
+            </td>
             <td class="truncate px-2 font-mono text-[12px] text-dim">{entry.host}:{entry.port}</td>
             <td class="px-2 text-dim tabular-nums">{duration(entry)}</td>
             <td class="truncate px-2 {outcome?.color ?? 'text-ok'}" title={entry.errorMessage ?? ""}>
