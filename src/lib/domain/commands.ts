@@ -129,7 +129,8 @@ export const BOOKS: Book[] = [
       section(
         "Testes",
         ["ping {ip=8.8.8.8} source {origem=Loopback0} repeat 10", "Ping com origem escolhida"],
-        ["traceroute {ip=8.8.8.8} numeric", "Caminho até um IP"],
+        // Sem limite, o IOS-XE segura o terminal por minutos quando o caminho não responde.
+        ["traceroute {ip=8.8.8.8} numeric timeout 1 probe 1 ttl 1 15", "Caminho até um IP"],
       ),
       section(
         "Saúde e log",
@@ -179,6 +180,7 @@ export const BOOKS: Book[] = [
         ["/ip route print count-only where active", "Total de rotas ativas"],
         ["/routing ospf neighbor print", "Vizinhos OSPF"],
         ["/routing bgp session print", "Sessões BGP (RouterOS 7)"],
+        ["/routing bgp peer print status", "Sessões BGP (RouterOS 6)"],
         ['/ip arp print where interface="{interface=sfp-sfpplus1}"', "ARP de uma interface"],
         ['/interface bridge host print where mac-address~"{mac=D8:0A}"', "Em que porta está um MAC"],
       ),
@@ -267,7 +269,7 @@ export const BOOKS: Book[] = [
         ["show interface gpon{pon=2/1} onu mac", "MAC e VLAN aprendidos em cada ONU"],
         ["show gpon onu config-errors", "ONUs com erro de configuração"],
         ["show gpon blacklist", "ONUs bloqueadas"],
-        ["show running-config | include {serial=hwtc12345678}", "Ver se um serial já está autorizado"],
+        ["show gpon onu {serial=hwtc12345678} status", "Estado e sinal de uma ONU pelo serial"],
       ),
       section(
         "Perfis e VLAN",

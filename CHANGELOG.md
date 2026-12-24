@@ -3,6 +3,22 @@
 Cada versão traz os mesmos pontos em português e inglês.
 Every version carries the same points in Portuguese and English.
 
+## 0.5.1
+
+### Português
+
+**Corrigido**
+- Livro de comandos: na Parks, a busca de uma ONU pelo serial usava um comando recusado pela OLT.
+- No Cisco IOS-XE, o traceroute tem limite de saltos e não prende mais o terminal.
+- No MikroTik, entrou o comando de sessões BGP do RouterOS 6.
+
+### English
+
+**Fixed**
+- Command book: on Parks, looking up an ONU by serial used a command the OLT rejects.
+- On Cisco IOS-XE, traceroute has a hop limit and no longer holds the terminal.
+- On MikroTik, added the BGP sessions command for RouterOS 6.
+
 ## 0.5.0
 
 ### Português

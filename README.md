@@ -11,7 +11,7 @@
     <a href="https://github.com/Mistertelecom/Ynetconsole/actions/workflows/ynetconsole.yml">
       <img alt="CI Status" src="https://github.com/Mistertelecom/Ynetconsole/actions/workflows/ynetconsole.yml/badge.svg" />
     </a>
-    <img alt="Version 0.5.0" src="https://img.shields.io/badge/version-0.5.0-93b4f5?style=flat-square" />
+    <img alt="Version 0.5.1" src="https://img.shields.io/badge/version-0.5.1-93b4f5?style=flat-square" />
     <img alt="Rust 10 crates" src="https://img.shields.io/badge/Rust-10_crates-b7410e?style=flat-square" />
     <img alt="Tauri 2 Desktop" src="https://img.shields.io/badge/Desktop-Tauri_2-24c8db?style=flat-square" />
     <a href="LICENSE">
