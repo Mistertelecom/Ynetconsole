@@ -33,8 +33,8 @@
 > Ynetconsole runs on **Windows and Linux**; macOS is not supported for now.
 > The interface is available in **English and Brazilian Portuguese**: it follows the system language and
 > can be changed in **Settings**. Connections were tested against lab servers (the project's
-> own and [AsyncSSH](https://github.com/ronf/asyncssh)) and MikroTik, Cisco and Linux equipment in production.
-> Other vendors still need testing.
+> own and [AsyncSSH](https://github.com/ronf/asyncssh)) and, over SSH, Cisco and Huawei equipment in production.
+> Other vendors, and Telnet on physical equipment, still need testing.
 
 ## Visual Tour
 
