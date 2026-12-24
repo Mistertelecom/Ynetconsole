@@ -62,11 +62,11 @@
         : $t("Todos os dispositivos"),
   );
 
-  const columns: { id: Column; label: Key; width: string }[] = [
+  const columns: { id: Column; label: Key; width: string; hide?: string }[] = [
     { id: "name", label: "Nome", width: "26%" },
     { id: "host", label: "Endereço", width: "24%" },
-    { id: "group", label: "Grupo", width: "22%" },
-    { id: "vendor", label: "Fabricante / modelo", width: "20%" },
+    { id: "group", label: "Grupo", width: "22%", hide: "@max-xl:hidden" },
+    { id: "vendor", label: "Fabricante / modelo", width: "20%", hide: "@max-lg:hidden" },
   ];
 
   function sort(column: Column) {
@@ -112,14 +112,14 @@
     {/if}
   </div>
 {:else}
-  <div class="min-h-0 flex-1 overflow-auto">
+  <div class="@container min-h-0 flex-1 overflow-auto">
     <table class="w-full table-fixed border-collapse text-left">
       <thead class="sticky top-0 z-10 bg-bg text-[12px] text-dim">
         <tr class="border-b border-line">
           <th class="w-9"><span class="sr-only">{$t("Favorito")}</span></th>
           {#each columns as column (column.id)}
             <th
-              class="px-2 py-1.5 font-medium"
+              class="px-2 py-1.5 font-medium {column.hide ?? ''}"
               style:width={column.width}
               aria-sort={sortBy === column.id ? (ascending ? "ascending" : "descending") : "none"}
             >
@@ -175,10 +175,10 @@
                 >
               {/if}
             </td>
-            <td class="truncate px-2 text-dim" title={groupPath($inventory.groups, device.groupId).join(" / ")}>
+            <td class="truncate px-2 text-dim @max-xl:hidden" title={groupPath($inventory.groups, device.groupId).join(" / ")}>
               {groupPath($inventory.groups, device.groupId).join(" / ") || "—"}
             </td>
-            <td class="truncate px-2 text-dim">
+            <td class="truncate px-2 text-dim @max-lg:hidden">
               {[device.vendor, device.model].filter(Boolean).join(" ") || "—"}
             </td>
             <td class="px-2">

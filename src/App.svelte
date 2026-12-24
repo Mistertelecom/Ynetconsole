@@ -7,6 +7,7 @@
   import StatusBar from "./lib/components/layout/StatusBar.svelte";
   import Workspace from "./lib/components/layout/Workspace.svelte";
   import CredentialForm from "./lib/components/credentials/CredentialForm.svelte";
+  import CommandBook from "./lib/components/terminal/CommandBook.svelte";
   import DeviceForm from "./lib/components/devices/DeviceForm.svelte";
   import QuestionDialog from "./lib/components/terminal/QuestionDialog.svelte";
   import ContextMenu from "./lib/components/ui/ContextMenu.svelte";
@@ -15,7 +16,7 @@
   import { api } from "./lib/api/client";
   import { initialize, loadState } from "./lib/stores/inventory";
   import { questions } from "./lib/stores/sessions";
-  import { credentialEditor, deviceEditor, view } from "./lib/stores/ui";
+  import { bookOpen, credentialEditor, deviceEditor, view } from "./lib/stores/ui";
   import { globalShortcuts, suppressWebviewMenu } from "./lib/shortcuts";
 
   onMount(() => {
@@ -35,6 +36,7 @@
     {#if showTree && $loadState === "ready"}
       <Sidebar />
     {/if}
+    {#if $bookOpen && $loadState === "ready"}<CommandBook />{/if}
     <Workspace />
   </div>
   <StatusBar />

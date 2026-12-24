@@ -1,31 +1,45 @@
 <script lang="ts">
-  // Comandos usuais do equipamento da janela ativa. Nada aqui executa sozinho:
+  // Comandos usuais do equipamento em foco: o da janela ativa ou o selecionado na
+  // lista. Sem nenhum, a pessoa escolhe o sistema. Nada aqui executa sozinho:
   // copiar e escrever no terminal deixam o Enter para a pessoa.
   import Check from "@lucide/svelte/icons/check";
   import Copy from "@lucide/svelte/icons/copy";
   import Search from "@lucide/svelte/icons/search";
   import SquareTerminal from "@lucide/svelte/icons/square-terminal";
 
+  import { tick } from "svelte";
+
   import { api } from "../../api/client";
   import { BOOKS, bookOf, fill, parts } from "../../domain/commands";
   import { normalize } from "../../domain/tree";
+  import { vendorOf } from "../../domain/vendors";
   import { t, tr } from "../../i18n";
   import { inventory } from "../../stores/inventory";
-  import { sessionOf, type Tab } from "../../stores/sessions";
+  import { activate, activeTab, sessionOf, tabs } from "../../stores/sessions";
   import { notify } from "../../stores/toasts";
-  import { bookChoice, commandValues } from "../../stores/ui";
+  import { bookChoice, commandValues, selection, view } from "../../stores/ui";
   import DeviceMark from "../devices/DeviceMark.svelte";
-
-  let { tab }: { tab: Tab } = $props();
 
   let term = $state("");
   let copied = $state<string | null>(null);
   let timer = 0;
 
-  const device = $derived($inventory.devices.find((d) => d.id === tab.deviceId));
-  const book = $derived(BOOKS.find((b) => b.id === $bookChoice[tab.deviceId]) ?? bookOf(device));
-  const values = $derived($commandValues[tab.deviceId] ?? {});
-  const connected = $derived(tab.state === "connected");
+  const picked = $derived.by(() => {
+    const chosen = $selection;
+    return $view !== "terminal" && chosen.kind === "device" ? chosen.id : undefined;
+  });
+  const active = $derived($tabs.find((one) => one.key === $activeTab));
+  const tab = $derived(
+    picked === undefined || active?.deviceId === picked
+      ? active
+      : $tabs.find((one) => one.deviceId === picked && one.state === "connected"),
+  );
+  /** Vazio quando não há equipamento em foco: a escolha do sistema vale para esse caso. */
+  const deviceId = $derived(picked ?? active?.deviceId ?? "");
+  const device = $derived($inventory.devices.find((d) => d.id === deviceId));
+  const book = $derived(BOOKS.find((b) => b.id === $bookChoice[deviceId]) ?? bookOf(device));
+  const values = $derived($commandValues[deviceId] ?? {});
+  const connected = $derived(tab?.state === "connected");
   const sections = $derived.by(() => {
     const wanted = normalize(term).trim();
     return (book?.sections ?? [])
@@ -39,7 +53,7 @@
   });
 
   function setValue(name: string, value: string) {
-    commandValues.update((all) => ({ ...all, [tab.deviceId]: { ...all[tab.deviceId], [name]: value } }));
+    commandValues.update((all) => ({ ...all, [deviceId]: { ...all[deviceId], [name]: value } }));
   }
 
   async function copy(text: string) {
@@ -53,11 +67,20 @@
     clearTimeout(timer);
     timer = window.setTimeout(() => (copied = null), 1500);
     // Já deixa o teclado no equipamento, pronto para colar.
-    sessionOf(tab.key)?.focus();
+    if (tab && $view === "terminal") sessionOf(tab.key)?.focus();
   }
 
-  function insert(text: string) {
-    sessionOf(tab.key)?.insert(fill(text, values));
+  const choose = (id: string) => bookChoice.update((all) => ({ ...all, [deviceId]: id }));
+
+  async function insert(text: string) {
+    if (!tab) return;
+    const { key } = tab;
+    const command = fill(text, values);
+    view.set("terminal");
+    activate(key);
+    // O terminal só recebe o teclado depois de aparecer.
+    await tick();
+    sessionOf(key)?.insert(command);
   }
 
   $effect(() => () => clearTimeout(timer));
@@ -65,28 +88,24 @@
 
 <aside
   id="command-book"
-  class="flex w-[340px] max-w-[45%] flex-none flex-col border-r border-line bg-panel"
+  class="flex w-[clamp(280px,27vw,340px)] flex-none flex-col border-r border-line bg-panel"
   aria-label={$t("Comandos do equipamento")}
 >
   <header class="flex flex-none flex-col gap-2 border-b border-line p-2.5">
     <div class="flex min-w-0 items-center gap-2">
       {#if device}<DeviceMark {device} size={16} />{/if}
-      <h2 class="min-w-0 flex-1 truncate text-[13px] font-semibold">{tab.title}</h2>
-      <select
+      <h2 class="min-w-0 flex-1 truncate text-[13px] font-semibold">{tab?.title ?? device?.name ?? $t("Comandos")}</h2>
+      {#if book}<select
         class="input !h-7 !w-auto max-w-[60%] !px-1.5 text-[12px]"
         aria-label={$t("Sistema do equipamento")}
         title={$t("Sistema do equipamento")}
-        value={book?.id ?? ""}
-        onchange={(e) => {
-          const id = e.currentTarget.value;
-          bookChoice.update((all) => ({ ...all, [tab.deviceId]: id }));
-        }}
+        value={book.id}
+        onchange={(e) => choose(e.currentTarget.value)}
       >
-        {#if !book}<option value="" disabled>{$t("Escolher…")}</option>{/if}
         {#each BOOKS as option (option.id)}
           <option value={option.id}>{option.name}</option>
         {/each}
-      </select>
+      </select>{/if}
     </div>
     {#if book}
       <div class="relative">
@@ -107,9 +126,21 @@
 
   <div class="min-h-0 flex-1 overflow-y-auto pb-3">
     {#if !book}
-      <p class="p-4 text-dim">
-        {$t("Ainda não há comandos para o fabricante deste equipamento. Se ele usa um dos sistemas da lista acima, escolha-o.")}
+      <p class="px-3 pt-3 pb-2 text-dim">
+        {device
+          ? $t("O cadastro não diz o sistema deste equipamento, ou ainda não há comandos para ele. Escolha um:")
+          : $t("Escolha o sistema para ver os comandos:")}
       </p>
+      {#each BOOKS as option (option.id)}
+        <button
+          type="button"
+          class="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-surface"
+          onclick={() => choose(option.id)}
+        >
+          <DeviceMark vendor={vendorOf({ vendor: option.name, model: "" })} size={16} />
+          {option.name}
+        </button>
+      {/each}
     {:else if sections.length === 0}
       <p class="p-4 text-dim">{$t("Nenhum comando encontrado.")}</p>
     {/if}

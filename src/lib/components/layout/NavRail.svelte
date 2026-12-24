@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BookOpen from "@lucide/svelte/icons/book-open";
   import History from "@lucide/svelte/icons/history";
   import KeyRound from "@lucide/svelte/icons/key-round";
   import Server from "@lucide/svelte/icons/server";
@@ -8,7 +9,7 @@
 
   import { t } from "../../i18n";
   import { liveDevices, tabs } from "../../stores/sessions";
-  import { dragging, selection, view, type View } from "../../stores/ui";
+  import { bookOpen, dragging, selection, view, type View } from "../../stores/ui";
 
   const top = [
     { id: "devices", label: "Dispositivos", icon: Server },
@@ -48,6 +49,20 @@
       {/if}
     </button>
   {/snippet}
+
+  <button
+    type="button"
+    class="flex flex-col items-center gap-1 rounded py-2 text-[10.5px] font-medium
+      {$bookOpen ? 'bg-accent-soft text-ink' : 'text-dim hover:bg-surface hover:text-ink'}"
+    title={$bookOpen ? $t("Fechar os comandos") : $t("Comandos do equipamento")}
+    aria-expanded={$bookOpen}
+    aria-controls="command-book"
+    onclick={() => bookOpen.update((open) => !open)}
+  >
+    <BookOpen size={18} strokeWidth={1.75} class="text-accent" />
+    {$t("Comandos")}
+  </button>
+  <div class="mx-2 my-1 border-t border-line"></div>
 
   {#each top as entry (entry.id)}
     {@render item(entry)}

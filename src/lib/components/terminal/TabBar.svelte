@@ -44,7 +44,7 @@
   }
 </script>
 
-<div class="flex h-10 min-w-0 flex-1 items-stretch overflow-x-auto border-b border-line bg-rail" role="tablist" aria-label={$t("Sessões")}>
+<div class="flex h-10 flex-none items-stretch overflow-x-auto border-b border-line bg-rail" role="tablist" aria-label={$t("Sessões")}>
   {#each $tabs as tab (tab.key)}
     {@const selected = tab.key === $activeTab}
     {@const shown = $visibleTabs.has(tab.key)}

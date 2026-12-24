@@ -3,6 +3,21 @@
 Cada versão traz os mesmos pontos em português e inglês.
 Every version carries the same points in Portuguese and English.
 
+## 0.5.2
+
+### Português
+
+**Melhorado**
+- O livro de comandos fica sempre no canto superior esquerdo, em qualquer tela. Antes só aparecia com uma
+  sessão aberta.
+- Funciona sem conexão: selecione um dispositivo na lista ou escolha o sistema.
+
+### English
+
+**Improved**
+- The command book is always at the top left, on every screen. It used to appear only with a session open.
+- It works without a connection: select a device in the list or choose a system.
+
 ## 0.5.1
 
 ### Português
