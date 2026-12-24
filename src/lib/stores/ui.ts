@@ -64,6 +64,20 @@ export const sidebarWidth = persisted<number>(
   (s) => Math.min(480, Math.max(220, Number(s) || 288)),
 );
 
+/** Livro de comandos aberto ao lado do terminal. */
+export const bookOpen = persisted<boolean>("commands.open", false, String, (s) => s === "true");
+
+/** Sistema escolhido à mão, por dispositivo, quando o cadastro não diz ou engana. */
+export const bookChoice = persisted<Record<string, string>>(
+  "commands.book",
+  {},
+  (v) => JSON.stringify(v),
+  (s) => ({ ...(JSON.parse(s) as Record<string, string>) }),
+);
+
+/** O que foi digitado nos campos dos comandos, por dispositivo; some ao fechar o programa. */
+export const commandValues = writable<Record<string, Record<string, string>>>({});
+
 export function toggleCollapsed(key: string) {
   collapsed.update((set) => {
     const next = new Set(set);

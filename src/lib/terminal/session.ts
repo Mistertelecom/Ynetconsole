@@ -242,6 +242,12 @@ export class TerminalSession {
     this.term.paste(text);
   }
 
+  /** Escreve na linha de comando, sem Enter: quem envia é a pessoa. */
+  insert(text: string) {
+    this.focus();
+    this.term.paste(text.replace(/[\r\n]+/g, " "));
+  }
+
   apply(settings: Settings) {
     this.settings = settings;
     this.term.options.fontSize = settings.terminalFontSize;

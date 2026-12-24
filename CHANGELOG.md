@@ -3,6 +3,28 @@
 Cada versão traz os mesmos pontos em português e inglês.
 Every version carries the same points in Portuguese and English.
 
+## 0.5.0
+
+### Português
+
+**Novo**
+- Livro de comandos: o botão ao lado das abas abre uma aba lateral com os comandos usuais do equipamento
+  da janela ativa, como sinal óptico, interfaces, rotas e log. Clique para copiar, ou escreva no terminal
+  sem enviar. A parte que muda (interface, IP, VLAN) é editável e vale para todos os comandos do
+  equipamento. Clique no livro de novo para fechar.
+- São 11 sistemas: Cisco IOS-XE e NX-OS, MikroTik, Huawei VRP, Parks, Digistar, FiberHome, Datacom,
+  Proxmox, Linux e Ubiquiti airOS. Dá para trocar o sistema à mão.
+
+### English
+
+**New**
+- Command book: the button beside the tabs opens a side panel with the usual commands of the device in the
+  active pane, such as optical signal, interfaces, routes and log. Click to copy, or type it in the terminal
+  without sending. The part that changes (interface, IP, VLAN) is editable and applies to every command of
+  the device. Click the book again to close it.
+- 11 systems: Cisco IOS-XE and NX-OS, MikroTik, Huawei VRP, Parks, Digistar, FiberHome, Datacom, Proxmox,
+  Linux and Ubiquiti airOS. The system can also be chosen by hand.
+
 ## 0.4.0
 
 ### Português
