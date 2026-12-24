@@ -88,7 +88,7 @@
 
 <aside
   id="command-book"
-  class="flex w-[clamp(280px,27vw,340px)] flex-none flex-col border-r border-line bg-panel"
+  class="flex w-[clamp(280px,27vw,340px)] flex-none flex-col border-l border-line bg-panel"
   aria-label={$t("Comandos do equipamento")}
 >
   <header class="flex flex-none flex-col gap-2 border-b border-line p-2.5">

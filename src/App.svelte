@@ -36,8 +36,8 @@
     {#if showTree && $loadState === "ready"}
       <Sidebar />
     {/if}
-    {#if $bookOpen && $loadState === "ready"}<CommandBook />{/if}
     <Workspace />
+    {#if $bookOpen && $loadState === "ready"}<CommandBook />{/if}
   </div>
   <StatusBar />
 </div>

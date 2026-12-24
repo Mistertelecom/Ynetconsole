@@ -11,7 +11,7 @@
     <a href="https://github.com/Mistertelecom/Ynetconsole/actions/workflows/ynetconsole.yml">
       <img alt="CI Status" src="https://github.com/Mistertelecom/Ynetconsole/actions/workflows/ynetconsole.yml/badge.svg" />
     </a>
-    <img alt="Version 0.5.2" src="https://img.shields.io/badge/version-0.5.2-93b4f5?style=flat-square" />
+    <img alt="Version 0.5.3" src="https://img.shields.io/badge/version-0.5.3-93b4f5?style=flat-square" />
     <img alt="Rust 10 crates" src="https://img.shields.io/badge/Rust-10_crates-b7410e?style=flat-square" />
     <img alt="Tauri 2 Desktop" src="https://img.shields.io/badge/Desktop-Tauri_2-24c8db?style=flat-square" />
     <a href="LICENSE">
@@ -64,10 +64,10 @@
   login when the device has a saved password.
 - **SSH jump:** reach a device through another one (up to 4 in a row), including Telnet behind an SSH jump.
   The key of every server on the way is checked.
-- **Command book:** the book at the top left, on every screen, opens a side panel with the usual commands of
-  the active or selected device's system, connected or not (optical signal, interfaces, routes, health). Click to copy, or type it in the terminal
-  without sending. Covers Cisco IOS-XE and NX-OS, RouterOS, Huawei VRP, Parks, Digistar, FiberHome,
-  Datacom, Proxmox, Linux and airOS.
+- **Command book:** the book at the top left, on every screen, opens a panel on the right with the usual
+  commands of the active or selected device's system, connected or not (optical signal, interfaces,
+  routes, health). Click to copy, or type it in the terminal without sending. Covers Cisco IOS-XE and
+  NX-OS, RouterOS, Huawei VRP, Parks, Digistar, FiberHome, Datacom, Proxmox, Linux and airOS.
 - **Tabs** (up to 100 sessions), duplicate, reconnect with backoff after a drop. A rejected password is
   never retried automatically, so routers and OLTs do not lock you out.
 

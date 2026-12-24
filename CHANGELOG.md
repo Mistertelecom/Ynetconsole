@@ -3,6 +3,18 @@
 Cada versão traz os mesmos pontos em português e inglês.
 Every version carries the same points in Portuguese and English.
 
+## 0.5.3
+
+### Português
+
+**Melhorado**
+- Os comandos abrem do lado direito, ao lado dos terminais. O ícone continua no canto superior esquerdo.
+
+### English
+
+**Improved**
+- The commands open on the right, beside the terminals. The icon stays at the top left.
+
 ## 0.5.2
 
 ### Português
